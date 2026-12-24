@@ -71,11 +71,12 @@ is not created and the existing display-only path remains.
 
 ## CI and current limitations
 
-- Loader/packer/C-validator workflow passed at run `51522118897`; it validates
-  both good and corrupted stores using synthetic fixtures only.
-- UEFI payload build passed at run `51521930908`: the PS4F DXE `.efi`,
-  `DXEFV.Fv` and `UniversalPayload.elf` were built and verified. Run `51522350192` also uploaded the firmware-free payload, DXE module and
-  DXEFV as artifact `17742476029`.
+- Loader/packer/C-validator workflow passed at run `51522518335`; it validates
+  valid, corrupted-header and overlapping-entry stores using synthetic fixtures only.
+- Latest UEFI PS4F payload build passed at run `51522935191`; it verifies the
+  DXE module and firmware volume, including the reserved-memory allocation-HOB
+  coverage check. Firmware-free artifact `universal-payload-ps4f` is ID
+  `17741723444` (SHA-256 `a01e1fc60a5150339411b53f52a439b63c6f92ebf4e8872e4de0b384c75e38ed`).
 - No firmware blobs are stored in the repository, CI cache, build artifacts,
   releases or logs.
 - The upstream KMD records the firmware CRC field but does not verify it.
@@ -84,6 +85,7 @@ is not created and the existing display-only path remains.
   itself. The upstream normal retail-microcode start is display-only by
   default. Hardware stages remain gated until the real Slim PCI/MMIO/IRQ and
   memory contracts are proven.
+- Startup diagnostics now enumerate all AMD display-class PCI functions and log BDF, IDs, BAR resources, IRQ/MSI state, NUMA/local-CPU metadata and driver binding. This is read-only and still needs a physical Slim boot.
 - No physical Slim has yet tested PS4F publication or reserved-memory lifetime.
 
 ## Recovery and safety requirements
