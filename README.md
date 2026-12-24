@@ -128,7 +128,9 @@ the operator to review and confirm Microsoft's package terms before the
 workflow proceeds. The resulting source-derived driver remains subject to the
 upstream PolyForm Noncommercial License and required notices.
 
-The last successful firmware-free PS4F-enabled Universal Payload build and its DXE/FV
-components are available from [GitHub Actions run 51522350192](https://github.com/yanyantukebo1224/WinFourSlim/actions/runs/51522350192)
-(artifact: `universal-payload-ps4f`, 14-day retention). A follow-up build with
-additional reserved-memory validation is running separately.
+The latest firmware-free PS4F-enabled Universal Payload build succeeded at
+[GitHub Actions run 51522935191](https://github.com/yanyantukebo1224/WinFourSlim/actions/runs/51522935191)
+(artifact: `universal-payload-ps4f`, artifact ID `17741723444`, 14-day retention).
+This build includes the DXE check that requires the entire page-aligned PS4F store
+range to be covered by an `EfiReservedMemoryType` allocation HOB. Artifact SHA-256:
+`a01e1fc60a5150339411b53f52a439b63c6f92ebf4e8872e4de0b384c75e38ed`.
