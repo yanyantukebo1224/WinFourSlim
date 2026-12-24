@@ -396,6 +396,16 @@ static void go_panic(void)
 
 int main(int argc, char **argv)
 {
+	if (argc == 3 && !strcmp(argv[1], "--check-gpu-fw-store")) {
+		size_t len = 0;
+		uint8_t *data = slurp(argv[2], &len);
+		if (!validate_gpu_fw_store(data, len)) {
+			fprintf(stderr, "PS4GPUFW C validator: FAIL\\n");
+			return 1;
+		}
+		printf("PS4GPUFW C validator: PASS (%zu bytes)\\n", len);
+		return 0;
+	}
 	int go = 0, dry = 0, hold = 0;
 	const char *vdisk = NULL, *gpu_fw_path = NULL, *program = argv[0];
 	if (argc > 1 && !strcmp(argv[1], "--handover")) go_panic();
