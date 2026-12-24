@@ -9,13 +9,13 @@ WinFour currently has a small WDDM 1.2 KMDOD. PS4-EDK2 has a much larger Liverpo
 - `gpu-driver/ps4gpu.c` acquires/maps the post-display framebuffer and copies display-only present updates. The ISR returns FALSE.
 - No GCN command submission, GPU memory manager, shader execution, or working 3D UMD is present in this folder.
 - INF IDs are `1002:9924` and `1002:9920`; do not change them until actual Slim PCI identity is confirmed.
-- `patches/edk2-ps4.patch` contains no `PS4F`, `liverpool_pfp`, or `GetSystemFirmwareTable` firmware handoff. Its ACPI test-bench additions are explicitly QEMU-oriented. PS4F is not established in this fork.
+- `patches/edk2-ps4.patch` contains no `PS4F`, `liverpool_pfp`, or `GetSystemFirmwareTable` firmware handoff. Its ACPI test-bench additions are explicitly QEMU-oriented. The existing Linux loader builds a HOB list but has no GPU firmware HOB; this repository also lacks upstream `phase4/` and `Ps4AcpiDxe`. PS4F is not established in this fork.
 
 ## PS4-EDK2 confirmed state
 - Upstream base: `D-Ogi/amdgpu-wddm` commit prefix `d58af2be`, plus `ps4-liverpool.patch`.
 - Toolchain: clang-cl + lld-link + WDK/SDK NuGet 10.0.26100.0.
 - EDK2 INF identifies Liverpool as PCI `1002:9923`.
-- Firmware: PS4F ACPI table; 36-byte ACPI header followed by bounded/versioned `PS4GPUFW` store with eight offset/size entries. Driver validates all eight images before firmware writes.
+- Firmware: PS4F producer is in upstream `Ps4Pkg/Drivers/Ps4AcpiDxe/Ps4AcpiDxe.c`; shared layout is `Ps4Pkg/Include/Guid/Ps4GpuFw.h`. The loader extracts eight Orbis-supplied images into initramfs, `phase4/main.c` packs them into reserved memory and passes a GUID HOB, then Ps4AcpiDxe installs PS4F. The KMD expects a 36-byte ACPI header followed by bounded/versioned `PS4GPUFW` store with eight offset/size entries.
 - Stage 0 preserves firmware scanout/display-only. Stage 1 contains Liverpool hardware/engine initialization. Stage 2 is the gated full-WDDM path. MEC compute engines remain halted during stage 1.
 - Normal retail-microcode startup is documented as `started, display-only, no register written`. README describes development-kit microcode as the most complete/game-tested configuration. Such microcode is out of scope and must never enter source, CI, or artifacts.
 - UMD tree includes Mesa RADV Vulkan and multiple D3D/OpenGL-related components. The stub UMD explicitly returns E_NOTIMPL; package registration is not proof of functional rendering. UVD/video decode requires separate validation.
@@ -45,7 +45,7 @@ WinFour currently has a small WDDM 1.2 KMDOD. PS4-EDK2 has a much larger Liverpo
 
 ## Next
 - [x] Add pinned kernel-only EDK2/amdgpu-wddm Actions workflow (LLVM + WDK), no firmware inputs. Manual run is pending operator confirmation of Microsoft package terms.
-- [ ] Locate exact PS4F producer in UEFI source and compare layout with KMD consumer.
-- [ ] Audit WinFour ACPI installation path and determine if equivalent handoff is safely possible.
+- [x] Locate upstream PS4F producer and trace the loader → phase4 → HOB → Ps4AcpiDxe → KMD contract.
+- [ ] Design the WinFour loader/UEFI equivalent; this crosses the current GPU-driver-only scope and remains unimplemented.
 - [ ] Confirm real Slim PCI ID/resources from Windows hardware report.
 - [ ] Define staged gates and rollback before MMIO porting.
