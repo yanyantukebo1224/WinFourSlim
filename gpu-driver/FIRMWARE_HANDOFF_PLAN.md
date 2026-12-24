@@ -73,9 +73,9 @@ is not created and the existing display-only path remains.
 
 - Loader/packer/C-validator workflow passed at run `51522118897`; it validates
   both good and corrupted stores using synthetic fixtures only.
-- UEFI payload build run `51520890734` failed before compiling the DXE module
-  because `llvm-ar` was not on PATH. The workflow now installs LLVM 18 and
-  exposes `/usr/lib/llvm-18/bin`; the rerun is pending.
+- UEFI payload build passed at run `51521930908`: the PS4F DXE `.efi`,
+  `DXEFV.Fv` and `UniversalPayload.elf` were built and verified. A follow-up
+  workflow adds firmware-free artifact upload.
 - No firmware blobs are stored in the repository, CI cache, build artifacts,
   releases or logs.
 - The upstream KMD records the firmware CRC field but does not verify it.
