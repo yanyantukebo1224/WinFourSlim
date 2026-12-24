@@ -1,0 +1,46 @@
+name: PS4 GPU — UEFI PS4F DXE build
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "uefi/**"
+      - "tools/integrate-gpu-fw-dxe.py"
+      - "build-upl.sh"
+      - "patches/edk2-ps4.patch"
+      - ".github/workflows/gpu-uefi-ps4f.yml"
+  pull_request:
+    paths:
+      - "uefi/**"
+      - "tools/integrate-gpu-fw-dxe.py"
+      - "build-upl.sh"
+      - "patches/edk2-ps4.patch"
+      - ".github/workflows/gpu-uefi-ps4f.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: gpu-uefi-ps4f-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-universal-payload:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install EDK2 build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential uuid-dev nasm acpica-tools python3 python-is-python3
+      - name: Build UEFI Universal Payload with PS4F DXE
+        run: ./build-upl.sh
+      - name: Verify PS4F module was linked
+        run: |
+          set -euo pipefail
+          image="$(find edk2/Build -type f -name UniversalPayload.elf | head -n1)"
+          test -n "$image"
+          grep -aFq 'PS4F:' "$image"
+          file "$image"
