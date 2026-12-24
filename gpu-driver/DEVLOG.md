@@ -62,6 +62,32 @@
 4. Add loader/HOB negative tests and a dry-run integration test; preserve Basic Display fallback.
 5. Begin staged KMD integration only after the handoff and hardware contract are proven.
 
+
+## 2026-12-24 — retail validation hardening and hardware diagnostics
+
+### Done
+- Tightened `loader/pack-gpu-fw.py` to mirror the upstream KMD's v1.0 firmware parser: per-kind header sizes (GFX 44, RLC 52, SDMA 48), declared file length, version, aligned microcode range and jump-table bounds.
+- Extended loader CI to test both valid and corrupted PS4GPUFW stores through the C validator. Run 51521656094 completed successfully; no real firmware is used.
+- Added read-only GPU PCI diagnostics to `distro/init`: vendor/device/subsystem IDs, class, IRQ, MSI bus and BAR resource ranges are recorded in the startup log.
+- Audited upstream retail UMD compatibility and added `RETAIL_UMD_PORT_PLAN.md`: retail SET_PREDICATION, SURFACE_SYNC, indirect-draw and pipeline-stat differences; RADV/Vulkan, D3D10/11, D3D12 and OpenGL port sequence; separate UVD firmware requirement.
+- Rewrote ROADMAP and FIRMWARE_HANDOFF_PLAN to match current implementation rather than the earlier design-only state.
+
+### CI update
+- UEFI build run 51521338269 successfully compiled `Ps4GpuFwAcpiDxe.efi` and built the Universal Payload and DXEFV. The job failed only because its verification step searched the packed UniversalPayload.elf for a module debug string. The workflow now checks the module .efi and DXEFV output separately.
+- Corrected UEFI verification run 51521930908 is in progress.
+
+### Remaining blockers
+- No physical Slim has yet booted this PS4F DXE module.
+- No actual Slim PCI/BAR/IRQ report has been collected; the new startup logging will provide it on the next WinFour run.
+- EDK2 KMD kernel-only build remains manual and awaits operator confirmation of Microsoft WDK/SDK package terms.
+- No stage-1 engine bring-up, full WDDM, 3D API, or UVD has been validated on hardware.
+
+### Next
+1. Confirm UEFI payload CI passes the corrected module/FV checks.
+2. Run the EDK2 kernel-only workflow after WDK/SDK terms are reviewed and accepted by the operator.
+3. Use the next PS4 startup log to confirm actual PCI ID, BAR5, IRQ/MSI and memory ranges.
+4. Only then decide whether to port/enable Liverpool stage 1; keep stage 0 and Basic Display recovery intact.
+
 ## Earlier baseline
 - Added driver-only Actions workflow for WinFour KMDOD.
 - Fixed test-certificate verification in CI.
