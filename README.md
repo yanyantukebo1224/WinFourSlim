@@ -127,3 +127,7 @@ package firmware. It is a manual workflow because its WDK/SDK setup requires
 the operator to review and confirm Microsoft's package terms before the
 workflow proceeds. The resulting source-derived driver remains subject to the
 upstream PolyForm Noncommercial License and required notices.
+
+The latest firmware-free PS4F-enabled Universal Payload build and its DXE/FV
+components are available from [GitHub Actions run 51522350192](https://github.com/yanyantukebo1224/WinFourSlim/actions/runs/51522350192)
+(artifact: `universal-payload-ps4f`, 14-day retention).
