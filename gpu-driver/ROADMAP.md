@@ -27,12 +27,11 @@ Reference locations:
 - `NarYuki/PS4-EDK2/windows/ps4gpu/patches/ps4-liverpool.patch`
 - `NarYuki/PS4-EDK2/windows/ps4gpu/umd/`
 
-The EDK2 implementation is substantially beyond KMDOD. Its public package
-describes a kernel-mode WDDM driver plus user-mode components for Direct3D 9/11/12,
-Vulkan, OpenGL and H.264/UVD. Its kernel driver is a port of
-`D-Ogi/amdgpu-wddm`, with Liverpool/GCN-specific adaptations based on public
-AMD/Linux CIK code. The driver obtains the eight firmware microcode images from
-the `PS4F` ACPI table exposed by the PS4 firmware at boot.
+The EDK2 work is a Liverpool port of `D-Ogi/amdgpu-wddm` (base `d58af2be` plus its PS4 patch), compiled with clang-cl/lld-link and WDK/SDK 10.0.26100.0. It contains staged Liverpool hardware initialization, firmware validation, memory/GART and SDMA work, interrupt handling, a gated full-WDDM path, and Mesa-derived UMD work.
+
+**Important stage distinction:** EDK2 source contains stage-1 engine work and stage-2 full-WDDM code, but its documented normal retail-microcode startup is display-only and reports that no GPU register was written. Its README says the best-tested full/game configuration used development-kit microcode. That microcode is not included and is out of scope. Port public source architecture only; enable hardware paths only when they work with legitimate retail firmware from the user's own console. Source presence is not proof that a feature is enabled or works on this Slim.
+
+The EDK2 package has Vulkan RADV and a wider Mesa/Direct3D/OpenGL component layout. Audit each UMD individually: a registered DLL or stub export is not proof of functional rendering. Track UVD/video decode separately.
 
 Important compatibility work before reuse:
 1. Compare the WinFour EDK2 patch and ACPI table construction against the exact
@@ -67,6 +66,27 @@ must match the driver's expectations.
 6. **User-mode graphics** — integrate compatible D3D/Vulkan/OpenGL components
    only after kernel interfaces are proven. Add feature-level and stability
    tests; do not advertise acceleration until tests pass on real hardware.
+
+
+## Compatibility findings (2026-12-24)
+
+- EDK2 Liverpool INF identifies PCI `1002:9923`; WinFour currently lists `1002:9924` and `1002:9920`. Confirm the actual Slim identity before changing IDs.
+- EDK2 KMD reads eight validated firmware images from the `PS4F` ACPI table. Its consumer expects a 36-byte ACPI header followed by a versioned `PS4GPUFW` store with eight offset/size entries and bounds checks.
+- WinFour's current `patches/edk2-ps4.patch` has no PS4F or Liverpool firmware handoff. Its ACPI changes include a QEMU test-bench path, not the PS4F producer. PS4F is not confirmed in WinFour.
+- EDK2 stage-2 is gated by persistent state/boot-health logic. Preserve safe gating and Microsoft Basic Display recovery.
+- EDK2 build needs pinned upstream source, clang-cl/lld-link and WDK/SDK. Current MinGW CI proves only the small KMDOD build.
+
+See `EDK2_PORTING_AUDIT.md` for the source-level comparison.
+
+## Roadmap
+
+1. Keep current driver-only CI green.
+2. Add a reproducible kernel-only EDK2/amdgpu-wddm build in Actions (LLVM + WDK); no full OS/UEFI build or firmware blobs.
+3. Resolve PCI IDs, BAR/MMIO, ACPI/PS4F, firmware memory lifetime, MSI, memory apertures and reset ownership.
+4. Port safe KMD lifecycle and stage-1 pieces behind gates; validate each independently.
+5. Enable full WDDM only after stage-1 validation: VidMm, per-process GPU VA, command submission, scheduling, fences and reset.
+6. Port UMDs feature-by-feature: RADV/Vulkan, D3D11/12, OpenGL; audit UVD separately.
+7. Exceed reference with telemetry, regression tests, stricter validation, rollback, API coverage and performance tuning.
 
 ## Licensing and firmware rules
 
