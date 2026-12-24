@@ -94,9 +94,10 @@ does not publish PS4F and Windows keeps the existing display-only fallback.
 To prepare a store on a separate Linux/macOS/Windows machine with Python 3:
 
 1. Place the eight matching **retail firmware files from your own console** in
-   one directory. The names must end in `_pfp.bin`, `_me.bin`, `_ce.bin`,
-   `_mec.bin`, `_mec2.bin`, `_rlc.bin`, `_sdma.bin`, and `_sdma1.bin`.
-   Use one consistent GPU family; do not mix files from different consoles.
+   one directory. The files must be named exactly `liverpool_pfp.bin`, `liverpool_me.bin`,
+   `liverpool_ce.bin`, `liverpool_mec.bin`, `liverpool_mec2.bin`,
+   `liverpool_rlc.bin`, `liverpool_sdma.bin`, and `liverpool_sdma1.bin`.
+   This packer targets the Slim/Liverpool path; do not substitute Gladius/Pro files.
 2. Run:
    ```sh
    python3 loader/pack-gpu-fw.py --directory /path/to/amdgpu --output windows-gpu-fw.store
