@@ -34,7 +34,8 @@ jobs:
       - name: Install EDK2 build dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y build-essential uuid-dev nasm acpica-tools python3 python-is-python3
+          sudo apt-get install -y build-essential uuid-dev nasm acpica-tools python3 python-is-python3 llvm-18
+          echo "/usr/lib/llvm-18/bin" >> "$GITHUB_PATH"
       - name: Build UEFI Universal Payload with PS4F DXE
         run: ./build-upl.sh
       - name: Verify PS4F module was linked
