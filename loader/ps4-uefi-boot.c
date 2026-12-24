@@ -54,6 +54,9 @@
 #define LIST_MAX  0x800000
 #define OFF_VDISK 0x1000000    /* vdisk.h: VD_AREA bytes */
 
+_Static_assert(sizeof(struct ps4_gpu_fw_store) == 80, "PS4GPUFW store ABI mismatch");
+_Static_assert(sizeof(struct ps4_gpu_fw_hob) == 16, "PS4GPUFW HOB ABI mismatch");
+
 #define FB_BASE   0xE1000000ULL      /* VRAM BAR + 16 MB, as in stub.asm */
 #define FB_W 1920
 #define FB_H 1080
