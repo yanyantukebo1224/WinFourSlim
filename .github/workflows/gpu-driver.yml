@@ -1,0 +1,71 @@
+name: PS4 GPU driver
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "gpu-driver/**"
+      - ".github/workflows/gpu-driver.yml"
+  pull_request:
+    paths:
+      - "gpu-driver/**"
+      - ".github/workflows/gpu-driver.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ps4-gpu-driver-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build PS4 display driver (x64)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install cross toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gcc-mingw-w64-x86-64 binutils-mingw-w64-x86-64 osslsigncode openssl
+
+      - name: Build driver
+        working-directory: gpu-driver
+        run: |
+          chmod +x build.sh
+          ./build.sh
+
+      - name: Validate PE driver
+        working-directory: gpu-driver
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -s ps4gpu.sys
+          x86_64-w64-mingw32-objdump -f ps4gpu.sys | tee pe-format.txt
+          grep -q "i386:x86-64" pe-format.txt
+          x86_64-w64-mingw32-objdump -p ps4gpu.sys | tee pe-headers.txt
+          grep -qi "Subsystem.*Native" pe-headers.txt
+          osslsigncode verify -in ps4gpu.sys
+
+      - name: Prepare driver-only artifact
+        if: always()
+        working-directory: gpu-driver
+        run: |
+          mkdir -p ../out/gpu-driver-ci
+          cp ps4gpu.sys ps4gpu.inf README.md ../out/gpu-driver-ci/ 2>/dev/null || true
+          cp ps4gpu-test.cer ../out/gpu-driver-ci/ 2>/dev/null || true
+          cp pe-format.txt pe-headers.txt ../out/gpu-driver-ci/ 2>/dev/null || true
+          sha256sum ps4gpu.sys > ../out/gpu-driver-ci/SHA256SUMS 2>/dev/null || true
+
+      - name: Upload GPU driver build
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: winfour-ps4gpu-${{ github.sha }}
+          path: out/gpu-driver-ci/
+          if-no-files-found: warn
+          retention-days: 14
