@@ -31,6 +31,18 @@ jobs:
         run: |
           python3 loader/pack-gpu-fw.py --self-test --output "$RUNNER_TEMP/ps4gpu-fw-test.store"
           loader/ps4-uefi-boot --check-gpu-fw-store "$RUNNER_TEMP/ps4gpu-fw-test.store"
+          python3 - "$RUNNER_TEMP/ps4gpu-fw-test.store" "$RUNNER_TEMP/ps4gpu-fw-bad.store" <<'PY'
+          import pathlib, sys
+          data = bytearray(pathlib.Path(sys.argv[1]).read_bytes())
+          data[0] ^= 1
+          pathlib.Path(sys.argv[2]).write_bytes(data)
+          PY
+          if loader/ps4-uefi-boot --check-gpu-fw-store "$RUNNER_TEMP/ps4gpu-fw-bad.store"; then
+            echo "C validator accepted a corrupted store" >&2
+            exit 1
+          else
+            echo "C validator correctly rejected a corrupted store"
+          fi
       - name: Check firmware-free build output
         run: |
           test -x loader/ps4-uefi-boot
