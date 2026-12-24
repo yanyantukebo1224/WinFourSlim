@@ -17,7 +17,7 @@ stub.elf: stub.o hv.o aes.o stub.ld
 stub.bin: stub.elf
 	objcopy -O binary -j .all $< $@
 	@ls -l $@
-ps4-uefi-boot: ps4-uefi-boot.c vdisk.h
+ps4-uefi-boot: ps4-uefi-boot.c vdisk.h ps4_gpu_fw.h
 	gcc -O2 -static -Wall -o $@ $<
 clean:
 	rm -f stub.o hv.o aes.o stub.elf stub.bin stub.lst
