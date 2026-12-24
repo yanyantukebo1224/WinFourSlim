@@ -65,8 +65,7 @@ still validate the actual eight images before any firmware write.
 
 - Existing WinFour display-only driver build: passed.
 - Loader + PS4GPUFW packer + C validator: passed at run
-  `51521089985`. The synthetic fixture contains no real firmware.
-- A stricter loader run adding malformed-store rejection is pending.
+  `51522118897`. It tests valid and corrupted stores using synthetic data only.
 - UEFI PS4F DXE payload build initially failed before compiling the new module
   because EDK2 could not find `llvm-ar`. The workflow now installs LLVM 18 and
   adds its binary directory to PATH; rerun is in progress.
