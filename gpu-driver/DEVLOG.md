@@ -88,6 +88,14 @@
 3. Use the next PS4 startup log to confirm actual PCI ID, BAR5, IRQ/MSI and memory ranges.
 4. Only then decide whether to port/enable Liverpool stage 1; keep stage 0 and Basic Display recovery intact.
 
+
+## 2026-12-24 — latest loader CI and Liverpool-only input tightening
+
+- Restricted the packer to exact `liverpool_*.bin` names for the Slim target; it no longer accepts Gladius/Pro images by accident.
+- Fixed a stale error-message variable reference found during source review.
+- Loader/PS4GPUFW CI run 51522118897 passed: Linux loader compiled, synthetic store packed, C validator accepted the valid fixture and rejected the corrupted header, and no firmware blob was produced.
+- The EDK2 UEFI build has already compiled the DXE module and built UniversalPayload/DXEFV once; the corrected verification run is still pending.
+
 ## Earlier baseline
 - Added driver-only Actions workflow for WinFour KMDOD.
 - Fixed test-certificate verification in CI.
