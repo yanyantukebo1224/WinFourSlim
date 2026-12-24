@@ -103,7 +103,7 @@
 - Changed the startup log to say the store is pending loader validation, not already enabled.
 - Loader CI run 51522518335 passed after this change.
 - Expanded loader CI run 51522440788 to reject overlapping firmware entries as well as a corrupted header; passed.
-- The UEFI payload artifact workflow (run 51522350192) is still running; it is intended to upload the three firmware-free outputs after verification.
+- UEFI payload + artifact workflow 51522350192 completed successfully. It built and uploaded `UniversalPayload.elf`, `Ps4GpuFwAcpiDxe.efi` and `DXEFV.Fv` as firmware-free artifact ID 17742476029: https://github.com/yanyantukebo1224/WinFourSlim/actions/runs/51522350192/artifacts/17742476029.
 
 ## Earlier baseline
 - Added driver-only Actions workflow for WinFour KMDOD.
