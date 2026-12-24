@@ -66,9 +66,9 @@ still validate the actual eight images before any firmware write.
 - Existing WinFour display-only driver build: passed.
 - Loader + PS4GPUFW packer + C validator: passed at run
   `51522118897`. It tests valid and corrupted stores using synthetic data only.
-- UEFI PS4F DXE payload build initially failed before compiling the new module
-  because EDK2 could not find `llvm-ar`. The workflow now installs LLVM 18 and
-  adds its binary directory to PATH; rerun is in progress.
+- UEFI PS4F DXE payload build: passed at run `51521930908`. The workflow
+  compiled `Ps4GpuFwAcpiDxe.efi`, generated `DXEFV.Fv` and
+  `UniversalPayload.elf`; a follow-up run adds firmware-free artifact upload.
 - EDK2 kernel-only KMD build is a separate manual workflow and has not been run;
   its operator must confirm review/acceptance of Microsoft WDK/SDK package terms.
 
