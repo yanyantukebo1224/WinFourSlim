@@ -21,7 +21,7 @@ concurrency:
 
 jobs:
   build:
-    name: Build PS4 display driver (x64)
+    name: Build PS4 GPU driver (x64)
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -39,17 +39,20 @@ jobs:
           chmod +x build.sh
           ./build.sh
 
-      - name: Validate PE driver
+      - name: Validate PE driver and test signature
         working-directory: gpu-driver
         shell: bash
         run: |
           set -euo pipefail
           test -s ps4gpu.sys
+          test -s ps4gpu-test.cer
           x86_64-w64-mingw32-objdump -f ps4gpu.sys | tee pe-format.txt
           grep -q "i386:x86-64" pe-format.txt
           x86_64-w64-mingw32-objdump -p ps4gpu.sys | tee pe-headers.txt
           grep -qi "Subsystem.*Native" pe-headers.txt
-          osslsigncode verify -in ps4gpu.sys
+          # The build uses a local self-signed test certificate; trust that
+          # exact certificate for CI verification rather than the system CA set.
+          osslsigncode verify -CAfile ps4gpu-test.cer -in ps4gpu.sys
 
       - name: Prepare driver-only artifact
         if: always()
