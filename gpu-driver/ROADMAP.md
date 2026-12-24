@@ -87,7 +87,8 @@ still validate the actual eight images before any firmware write.
 6. After stable KMD stage 1/2, port UMDs feature-by-feature: RADV/Vulkan,
    D3D10/11, D3D12 and OpenGL. Apply the retail CP compatibility patches and
    run API-level tests. Audit UVD separately.
-7. Exceed the reference with stronger firmware parsing/CRC verification,
+See `RETAIL_UMD_PORT_PLAN.md` for the audited retail command-processor differences and UMD port sequence.
+8. Exceed the reference with stronger firmware parsing/CRC verification,
    telemetry, automated regressions, rollback, wider API coverage and tuning.
 
 ## License and firmware rules
