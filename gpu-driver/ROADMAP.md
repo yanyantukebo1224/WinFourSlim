@@ -30,6 +30,20 @@ and WDK/SDK 10.0.26100.0. It contains:
 - UMD components: RADV/Vulkan, Mesa D3D10/11, D3D12 and OpenGL;
 - separate UVD/video decode paths.
 
+The upstream stage ladder is granular and should be preserved rather than
+jumping directly to full WDDM:
+- 0: display-only, no GPU register writes;
+- 1: BAR5 mapping and read-only memory-controller state check;
+- 2: GART enable for VMID 0;
+- 3: interrupt ring on MSI;
+- 4: RLC/CP firmware, GFX ring and interrupt fence test;
+- 5: SDMA firmware and ring tests;
+- 6: VM contexts and an indirect buffer in VMID 1;
+- 7: SDMA paging primitives;
+- 8: full WDDM table, armed over two starts with the boot-loop guard.
+Every level must pass independently on the real Slim; an install resets to
+level 0, and leaving level 8 must disarm it back to display-only.
+
 **Retail-vs-development distinction:** the upstream README documents the normal
 retail-microcode startup as display-only, with no register written. Stage 1 and
 stage 2 are guarded and are not automatically enabled by merely supplying PS4F.
