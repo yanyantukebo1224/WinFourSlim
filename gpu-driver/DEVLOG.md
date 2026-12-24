@@ -16,7 +16,7 @@
 ### Additional work in this pass
 - Added `.github/workflows/gpu-edk2-kernel.yml`: manual, pinned EDK2/amdgpu-wddm kernel-only build using LLVM + WDK/SDK; no UMD, OS image, UEFI, or firmware packaging. It requires the operator to confirm they reviewed and accepted Microsoft WDK/SDK terms.
 - The new workflow has not been run yet; the confirmation is intentionally not supplied by the assistant.
-- Added `EDK2_PORTING_AUDIT.md` and updated the roadmap with the verified stage and compatibility distinctions.
+- Added `EDK2_PORTING_AUDIT.md` and `FIRMWARE_HANDOFF_PLAN.md`; updated the roadmap with verified stage, compatibility and PS4F producer-chain findings.
 
 ### Not done / blockers
 - No EDK2 source port merged yet.
