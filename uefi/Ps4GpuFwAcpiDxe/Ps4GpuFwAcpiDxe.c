@@ -51,6 +51,24 @@ ValidateStore(IN CONST PS4_GPU_FW_STORE *Store, IN UINT32 AvailableBytes)
 }
 
 STATIC
+BOOLEAN
+IsReservedStoreRange(IN EFI_PHYSICAL_ADDRESS Base, IN UINT64 Length)
+{
+  EFI_HOB_MEMORY_ALLOCATION *Allocation;
+
+  for (Allocation = (EFI_HOB_MEMORY_ALLOCATION *)GetFirstHob(EFI_HOB_TYPE_MEMORY_ALLOCATION);
+       Allocation != NULL;
+       Allocation = (EFI_HOB_MEMORY_ALLOCATION *)GetNextHob(EFI_HOB_TYPE_MEMORY_ALLOCATION, Allocation)) {
+    if (Allocation->AllocDescriptor.MemoryBaseAddress == Base &&
+        Allocation->AllocDescriptor.MemoryLength >= Length &&
+        Allocation->AllocDescriptor.MemoryType == EfiReservedMemoryType) {
+      return TRUE;
+    }
+  }
+  return FALSE;
+}
+
+STATIC
 VOID
 InstallPs4GpuFwTable(VOID)
 {
@@ -76,6 +94,12 @@ InstallPs4GpuFwTable(VOID)
       FwHob->TotalBytes < sizeof(PS4_GPU_FW_STORE) ||
       FwHob->TotalBytes > PS4_GPU_FW_MAX_TOTAL) {
     DEBUG((DEBUG_ERROR, "PS4F: invalid firmware HOB\n"));
+    return;
+  }
+
+  if (!IsReservedStoreRange((EFI_PHYSICAL_ADDRESS)FwHob->StorePhys,
+                            (FwHob->TotalBytes + 0xFFFULL) & ~0xFFFULL)) {
+    DEBUG((DEBUG_ERROR, "PS4F: store is not covered by a reserved-memory HOB\\n"));
     return;
   }
 
