@@ -116,3 +116,14 @@ artifacts, or logs.** The packer does not download firmware. Do not use
 development-kit microcode. This experimental path has not yet been validated
 on a physical PS4 Slim; PS4F publication alone does not enable GCN register
 writes or 3D acceleration.
+
+
+### Building the EDK2 kernel driver
+
+The separate **PS4 GPU — EDK2 kernel-only build** workflow builds only the
+pinned Liverpool `ps4gpu.sys` kernel driver. It does not build the Windows
+image, rootfs, UEFI payload, or user-mode drivers, and it does not download or
+package firmware. It is a manual workflow because its WDK/SDK setup requires
+the operator to review and confirm Microsoft's package terms before the
+workflow proceeds. The resulting source-derived driver remains subject to the
+upstream PolyForm Noncommercial License and required notices.
