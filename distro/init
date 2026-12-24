@@ -637,7 +637,15 @@ fi
 [ -n "$ramdisk" ] && HV_FLAGS=$(( HV_FLAGS | 1048576 )) && log "GPU interrupt ring off for Setup"
 # fat-test1: a fat PS4 (GPU 1002:9920) gets stub-fat.bin and always shows the
 # status squares, to see from a photo where it stops on the Windows logo
-GPUID="$(cat /sys/bus/pci/devices/0000:00:01.0/device 2>/dev/null)"
+GPU_SYS=/sys/bus/pci/devices/0000:00:01.0
+GPUID="$(cat "$GPU_SYS/device" 2>/dev/null)"
+# Record the real Liverpool PCI identity/resources before deciding which KMD path
+# may be tested. This is read-only; no BAR is mapped or modified here.
+if [ -d "$GPU_SYS" ]; then
+    for f in vendor device subsystem_vendor subsystem_device class irq msi_bus resource; do
+        [ -r "$GPU_SYS/$f" ] && log "GPU PCI $f: $(cat "$GPU_SYS/$f" 2>/dev/null | tr '\n' ';')"
+    done
+fi
 if [ "$GPUID" = 0x9920 ] && [ -f "$LIB/stub-fat.bin" ]; then
     HVBIN=stub-fat.bin
     HV_FLAGS=$(( HV_FLAGS & ~262144 ))
