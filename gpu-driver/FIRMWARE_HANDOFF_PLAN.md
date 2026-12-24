@@ -71,8 +71,8 @@ is not created and the existing display-only path remains.
 
 ## CI and current limitations
 
-- Loader/packer/C-validator workflow passed at run `51521089985`; it uses only
-  synthetic firmware fixtures. A later run adds malformed-store rejection.
+- Loader/packer/C-validator workflow passed at run `51522118897`; it validates
+  both good and corrupted stores using synthetic fixtures only.
 - UEFI payload build run `51520890734` failed before compiling the DXE module
   because `llvm-ar` was not on PATH. The workflow now installs LLVM 18 and
   exposes `/usr/lib/llvm-18/bin`; the rerun is pending.
