@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - "loader/**"
+      - "distro/init"
       - ".github/workflows/gpu-handoff-validation.yml"
   pull_request:
     paths:
@@ -25,6 +26,8 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+      - name: Check startup script syntax
+        run: sh -n distro/init
       - name: Build Linux UEFI handoff loader only
         run: make -C loader ps4-uefi-boot
       - name: Validate PS4GPUFW store packer
