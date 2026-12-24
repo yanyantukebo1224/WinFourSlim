@@ -79,7 +79,7 @@ def self_test():
         try:
             validate(bad)
         except ValueError:
-            return
+            return data
         raise AssertionError("corrupt header passed validation")
 
 
@@ -91,7 +91,9 @@ def main():
     args = parser.parse_args()
     try:
         if args.self_test:
-            self_test()
+            data = self_test()
+            if args.output is not None:
+                args.output.write_bytes(data)
             print("PS4GPUFW packer self-test: PASS")
             return 0
         if args.directory is None or args.output is None:
