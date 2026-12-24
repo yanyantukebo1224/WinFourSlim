@@ -1,8 +1,8 @@
 # PS4 GPU firmware handoff — implementation and validation
 
 Date: 2026-12-24
-Status: source implementation committed; loader CI passed; UEFI payload CI rerun
-pending; physical PS4 Slim validation not yet performed.
+Status: source implementation committed; loader CI passed; latest UEFI PS4F
+payload build passed (run 51522935191); physical PS4 Slim validation not yet performed.
 
 ## Upstream contract
 
