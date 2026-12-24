@@ -2,7 +2,7 @@
 /*
  * ps4-uefi-boot: start UEFI (EDK2 Universal Payload) on the PS4 from Linux.
  *
- *   ps4-uefi-boot [--go|--dry] [--vdisk vdisk.bin] stub.bin UniversalPayload.elf [disk.img]
+ *   ps4-uefi-boot [--go|--hold|--dry] [--vdisk vdisk.bin] [--gpu-fw-store PS4GPUFW.bin] stub.bin UniversalPayload.elf [disk.img]
  *
  * vdisk.bin (from ps4-vdisk): Windows' disks on the PS4 drive, for the
  * hypervisor; it goes to crash region + 16 MB with 1 MB of DMA room after it.
@@ -11,7 +11,9 @@
  * ordinary memory held by this program (pages pinned with mlock); the stub
  * gathers it into one block of RAM after the handover, and UEFI makes it a RAM
  * disk and starts \EFI\BOOT\BOOTX64.EFI from it. So the crash region only
- * holds UEFI itself: crashkernel=32M@512M is enough.
+ * holds UEFI itself: crashkernel=32M@512M is enough. An optional PS4GPUFW
+ * store occupies the reserved slot after the vdisk area and is handed to UEFI
+ * through a GUID HOB; an invalid optional store is ignored.
  *
  * --hold: after loading, a child keeps the pages pinned and this program
  * returns; the caller (the Windows distro's init) then runs --handover,
