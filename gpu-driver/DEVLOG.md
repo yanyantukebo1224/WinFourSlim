@@ -96,6 +96,15 @@
 - Loader/PS4GPUFW CI run 51522118897 passed: Linux loader compiled, synthetic store packed, C validator accepted the valid fixture and rejected the corrupted header, and no firmware blob was produced.
 - The EDK2 UEFI build passed at run 51521930908; a new run will also upload the firmware-free payload artifacts.
 
+
+## 2026-12-24 — fail-closed optional firmware fallback
+
+- Changed the Linux loader so an unreadable, malformed, or too-large-for-the-reserved-region optional PS4GPUFW store is ignored rather than aborting the Windows boot. In each case it continues without a PS4 GPU HOB/PS4F table, preserving the display-only path.
+- Changed the startup log to say the store is pending loader validation, not already enabled.
+- Loader CI run 51522518335 passed after this change.
+- Expanded loader CI run 51522440788 to reject overlapping firmware entries as well as a corrupted header; passed.
+- The UEFI payload artifact workflow (run 51522350192) is still running; it is intended to upload the three firmware-free outputs after verification.
+
 ## Earlier baseline
 - Added driver-only Actions workflow for WinFour KMDOD.
 - Fixed test-certificate verification in CI.
