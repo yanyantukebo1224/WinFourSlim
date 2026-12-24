@@ -49,3 +49,14 @@ jobs:
           test -n "$fv" && test -s "$fv"
           grep -aFq 'PS4F:' "$module"
           file "$image" "$module" "$fv"
+          mkdir -p "$RUNNER_TEMP/ps4f-artifact"
+          cp "$image" "$RUNNER_TEMP/ps4f-artifact/UniversalPayload.elf"
+          cp "$module" "$RUNNER_TEMP/ps4f-artifact/Ps4GpuFwAcpiDxe.efi"
+          cp "$fv" "$RUNNER_TEMP/ps4f-artifact/DXEFV.Fv"
+      - name: Upload firmware-free PS4F payload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: universal-payload-ps4f
+          path: ${{ runner.temp }}/ps4f-artifact/*
+          if-no-files-found: error
+          retention-days: 14
