@@ -74,8 +74,8 @@ is not created and the existing display-only path remains.
 - Loader/packer/C-validator workflow passed at run `51522118897`; it validates
   both good and corrupted stores using synthetic fixtures only.
 - UEFI payload build passed at run `51521930908`: the PS4F DXE `.efi`,
-  `DXEFV.Fv` and `UniversalPayload.elf` were built and verified. A follow-up
-  workflow adds firmware-free artifact upload.
+  `DXEFV.Fv` and `UniversalPayload.elf` were built and verified. Run `51522350192` also uploaded the firmware-free payload, DXE module and
+  DXEFV as artifact `17742476029`.
 - No firmware blobs are stored in the repository, CI cache, build artifacts,
   releases or logs.
 - The upstream KMD records the firmware CRC field but does not verify it.
