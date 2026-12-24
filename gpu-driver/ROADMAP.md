@@ -79,13 +79,16 @@ still validate the actual eight images before any firmware write.
 
 - Existing WinFour display-only driver build: passed.
 - Loader + PS4GPUFW packer + C validator: passed at run
-  `51522118897`. It tests valid and corrupted stores using synthetic data only.
-- UEFI PS4F DXE payload build: passed at run `51521930908`. The workflow
-  compiled `Ps4GpuFwAcpiDxe.efi`, generated `DXEFV.Fv` and
-  `UniversalPayload.elf`; run `51522350192` also uploaded the three
-  firmware-free outputs (artifact ID `17742476029`).
+  `51522518335`; synthetic tests accept a valid store and reject corrupted or
+  overlapping entries. No real firmware is used in CI.
+- Latest UEFI PS4F DXE payload build: passed at run
+  `51522935191` (commit `532c16406929f6bc47c3b1cccc416d95bac588bb`).
+  It verifies `Ps4GpuFwAcpiDxe.efi` and `DXEFV.Fv`, including the reserved-memory
+  allocation-HOB coverage check, and uploads firmware-free artifact
+  `universal-payload-ps4f` (ID `17741723444`; SHA-256
+  `a01e1fc60a5150339411b53f52a439b63c6f92ebf4e8872e4de0b384c75e38ed`).
 - EDK2 kernel-only KMD build is a separate manual workflow and has not been run;
-  its operator must confirm review/acceptance of Microsoft WDK/SDK package terms.
+  its operator must personally review and confirm Microsoft's WDK/SDK package terms.
 
 ## Next engineering stages
 
