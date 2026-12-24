@@ -1,87 +1,98 @@
-# PS4 GPU firmware handoff — integration plan
+# PS4 GPU firmware handoff — implementation and validation
 
 Date: 2026-12-24
-Status: WinFour source integration implemented; UEFI build and physical Slim validation pending.
+Status: source implementation committed; loader CI passed; UEFI payload CI rerun
+pending; physical PS4 Slim validation not yet performed.
 
-## Why this is required
+## Upstream contract
 
-The PS4-EDK2 Liverpool KMD expects eight firmware images through the PS4F ACPI
-table (or, as a fallback, in the driver's own directory). WinFourSlim's current
-platform patch does not provide that table. A KMD build can succeed without
-firmware, but hardware initialization cannot be considered ready.
-
-## Upstream PS4-EDK2 handoff chain
-
-Pinned reference: NarYuki/PS4-EDK2 commit
+Pinned reference: `NarYuki/PS4-EDK2` commit
 `041f2ec78e8f88b8cea53353206e310349a6bf93`.
 
-1. The `ps4-uefi.bin` Linux/UEFI loader extracts the eight Orbis-supplied
-   Liverpool/Gladius GPU firmware images into the initramfs at
-   `lib/firmware/amdgpu/`.
-2. `phase4/main.c` scans the initramfs cpio archive for the eight expected
-   suffixes, validates their presence/size and packs them into a
-   `PS4_GPU_FW_STORE`.
-3. The store is copied into the warm-reset reserved memory area. `phase4`
-   creates a GUID HOB carrying the physical address and total byte count.
-4. `Ps4AcpiDxe` reads that HOB, validates the store header and every
-   offset/size range, then installs an ACPI table with signature `PS4F`.
-5. The Windows KMD reads `PS4F` through
-   `AuxKlibGetSystemFirmwareTable('ACPI', 'PS4F', ...)`, validates all eight
-   firmware images, and only then proceeds with the relevant hardware path.
+The upstream chain is:
+1. The Linux/UEFI loader has eight retail GPU firmware images available in the
+   initramfs.
+2. `phase4/main.c` packs the eight images into a `PS4_GPU_FW_STORE` and passes
+   its physical address and size in a GUID HOB.
+3. `Ps4AcpiDxe` validates the HOB/store and installs the `PS4F` ACPI table.
+4. The Windows KMD reads `PS4F`, validates all eight images with
+   `LvpFwParse`, then decides which gated hardware stage may proceed.
 
-The shared layout is declared in `Ps4Pkg/Include/Guid/Ps4GpuFw.h`:
-- eight entries in fixed order: PFP, ME, CE, MEC, MEC2, RLC, SDMA, SDMA1;
-- magic `PS4GPUFW`, version 1, maximum total store size 256 KiB;
-- each entry is a byte offset and size relative to the start of the store;
-- the ACPI table has the standard 36-byte ACPI header followed by the store.
+Shared layout from `Ps4Pkg/Include/Guid/Ps4GpuFw.h`:
+- HOB GUID: `8d3a1f52-4c9e-47b1-a364-197e5c02b841`;
+- store magic: `PS4GPUFW`, version 1, maximum 256 KiB;
+- eight entries in order: PFP, ME, CE, MEC, MEC2, RLC, SDMA, SDMA1;
+- entries contain byte offsets and sizes relative to the store;
+- ACPI table signature `PS4F`, standard 36-byte ACPI header followed by store.
 
-## What WinFourSlim now has
+## WinFour implementation now present
 
-- The root contains `loader/ps4-uefi-boot.c`, which constructs the HOB list
-  used to start the EDK2 Universal Payload.
-- The loader now accepts an optional locally prepared PS4GPUFW store, validates
-  the header and entries, loads it at R+24 MiB in the crash-kernel region, and
-  adds a reserved-memory HOB plus the PS4 GPU firmware GUID HOB.
-- A minimal WinFour DXE module now validates the GUID HOB/store and installs
-  the PS4F ACPI table. The integration script adds it to the Universal Payload
-  DSC/FDF. The build is still pending CI.
-- `patches/edk2-ps4.patch` adds a QEMU-oriented ACPI test-bench path; it does
-  not add the PS4F firmware producer.
-- Therefore, PS4F is an upstream integration dependency, not a feature the
-  current GPU driver can conjure by itself.
+- `loader/ps4_gpu_fw.h`: fixed-width store and HOB structures; compile-time
+  assertions for the 80-byte store header and 16-byte HOB.
+- `loader/pack-gpu-fw.py`: local-only packer. Requires exactly one file for
+  each suffix and validates per-kind AMD firmware header size (GFX 44 bytes,
+  RLC 52, SDMA 48), v1.0 header version, declared file length, aligned and
+  bounded microcode range, and jump-table bounds.
+- `loader/ps4-uefi-boot.c`: optional `--gpu-fw-store` argument; C-side store
+  validation; places the store at R + 24 MiB, after the optional 8 MiB vdisk
+  region; adds a reserved-memory allocation HOB and PS4 GPU GUID HOB; passes
+  the store bytes as a kexec segment.
+- `uefi/Ps4GpuFwAcpiDxe/`: minimal DXE publisher. It validates the HOB and
+  store again, creates a PS4F ACPI table with a checksum, and installs it via
+  EFI ACPI Table Protocol.
+- `tools/integrate-gpu-fw-dxe.py`: idempotently copies the DXE module into the
+  pinned EDK2 checkout and adds it to UefiPayloadPkg DSC/FDF.
+- `build-upl.sh`: invokes the integration script before building the
+  Universal Payload.
+- `distro/init`: optionally passes `/user/home/windows-gpu-fw.store`. Without
+  that file, it logs that display-only fallback remains active.
+- `distro/init` also logs read-only GPU PCI identity, BAR resource ranges,
+  class, IRQ and MSI bus state into the startup log for later compatibility
+  analysis.
 
-## Safe integration options
+## Local use
 
-A. Reuse the upstream data contract end-to-end:
-- identify the exact Linux-side point where the user's own console's Orbis
-  firmware files are available;
-- pass validated firmware bytes into reserved memory before the UEFI handoff;
-- add a versioned GPU firmware HOB to the existing loader HOB list;
-- add a small UEFI DXE producer that validates and installs PS4F;
-- preserve the reserved memory through ExitBootServices and Windows startup.
+On a separate machine with Python 3, put the eight matching **retail firmware
+files from the user's own console** in one directory. Use one consistent
+Liverpool firmware set, with filenames ending in:
+`_pfp.bin`, `_me.bin`, `_ce.bin`, `_mec.bin`, `_mec2.bin`, `_rlc.bin`,
+`_sdma.bin`, and `_sdma1.bin`.
 
-B. Use the KMD's documented driver-directory fallback for local testing:
-- accept only locally supplied firmware files from the user's own console;
-- never commit, upload, publish, or put them in GitHub Actions artifacts;
-- validate all eight images before any hardware writes;
-- keep the full-WDDM and register-writing stages disabled until validation.
+Run:
 
-Option A is the preferred automated design. Option B can be a temporary local
-test route, but it does not solve the automatic handoff.
+```sh
+python3 loader/pack-gpu-fw.py --directory /path/to/amdgpu --output windows-gpu-fw.store
+```
 
-## Scope boundary
+Copy `windows-gpu-fw.store` to `/user/home/` on the PS4. The startup script
+passes it automatically. If the file is missing or invalid, the PS4F handoff
+is not created and the existing display-only path remains.
 
-The integration now spans the Linux loader and UEFI Universal Payload. The
-ordinary GPU driver workflow remains driver-only; a separate loader validation
-workflow and a separate UEFI payload build workflow test these components.
+## CI and current limitations
 
-## Safety and recovery requirements
+- Loader/packer/C-validator workflow passed at run `51521089985`; it uses only
+  synthetic firmware fixtures. A later run adds malformed-store rejection.
+- UEFI payload build run `51520890734` failed before compiling the DXE module
+  because `llvm-ar` was not on PATH. The workflow now installs LLVM 18 and
+  exposes `/usr/lib/llvm-18/bin`; the rerun is pending.
+- No firmware blobs are stored in the repository, CI cache, build artifacts,
+  releases or logs.
+- The upstream KMD records the firmware CRC field but does not verify it.
+  Independent CRC verification remains a possible hardening task.
+- PS4F publication does not enable register writes, stage 1 or full WDDM by
+  itself. The upstream normal retail-microcode start is display-only by
+  default. Hardware stages remain gated until the real Slim PCI/MMIO/IRQ and
+  memory contracts are proven.
+- No physical Slim has yet tested PS4F publication or reserved-memory lifetime.
 
-- Firmware bytes must originate from the user's own console at runtime.
-- No firmware blobs in source control, CI cache, build artifacts, releases or
-  logs.
+## Recovery and safety requirements
+
+- Never download, commit, embed, upload or redistribute proprietary firmware.
+  Do not use development-kit microcode.
 - Validate table length, magic, version, entry count, offset overflow, entry
-  overlap/range, per-image format and checksum before use.
-- Keep Basic Display fallback if PS4F is missing or invalid.
-- Do not enable GPU register writes merely because the table exists; the KMD
-  must separately pass PCI/MMIO/interrupt and staged initialization checks.
+  overlap/range, per-image header/version, microcode range and jump-table bounds.
+- Keep Basic Display fallback if the store is absent, malformed, or the KMD
+  refuses to start.
+- Do not enable GPU register writes merely because PS4F exists. KMD stage gates
+  must independently validate PCI identity, BAR/MMIO, interrupt/MSI routing,
+  memory apertures, reset ownership and firmware compatibility.
