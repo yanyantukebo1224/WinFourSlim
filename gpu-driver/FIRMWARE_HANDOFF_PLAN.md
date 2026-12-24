@@ -1,7 +1,7 @@
 # PS4 GPU firmware handoff — integration plan
 
 Date: 2026-12-24
-Status: upstream contract traced; WinFour integration not implemented.
+Status: WinFour source integration implemented; UEFI build and physical Slim validation pending.
 
 ## Why this is required
 
@@ -35,14 +35,16 @@ The shared layout is declared in `Ps4Pkg/Include/Guid/Ps4GpuFw.h`:
 - each entry is a byte offset and size relative to the start of the store;
 - the ACPI table has the standard 36-byte ACPI header followed by the store.
 
-## What WinFourSlim currently has
+## What WinFourSlim now has
 
 - The root contains `loader/ps4-uefi-boot.c`, which constructs the HOB list
   used to start the EDK2 Universal Payload.
-- The current loader/HOB path has ACPI, screen and disk-related handoff data,
-  but no GPU firmware HOB or PS4_GPU_FW_STORE contract was found.
-- The repository does not contain the upstream `phase4/` component or
-  `Ps4AcpiDxe` implementation.
+- The loader now accepts an optional locally prepared PS4GPUFW store, validates
+  the header and entries, loads it at R+24 MiB in the crash-kernel region, and
+  adds a reserved-memory HOB plus the PS4 GPU firmware GUID HOB.
+- A minimal WinFour DXE module now validates the GUID HOB/store and installs
+  the PS4F ACPI table. The integration script adds it to the Universal Payload
+  DSC/FDF. The build is still pending CI.
 - `patches/edk2-ps4.patch` adds a QEMU-oriented ACPI test-bench path; it does
   not add the PS4F firmware producer.
 - Therefore, PS4F is an upstream integration dependency, not a feature the
@@ -69,11 +71,9 @@ test route, but it does not solve the automatic handoff.
 
 ## Scope boundary
 
-The current development request keeps ordinary builds limited to
-`gpu-driver/`. The firmware producer necessarily touches the Linux loader and
-UEFI platform patch, so it is documented here but not modified as part of the
-GPU-driver-only CI change. A later implementation pass must explicitly include
-those integration files and their build/test workflow.
+The integration now spans the Linux loader and UEFI Universal Payload. The
+ordinary GPU driver workflow remains driver-only; a separate loader validation
+workflow and a separate UEFI payload build workflow test these components.
 
 ## Safety and recovery requirements
 
