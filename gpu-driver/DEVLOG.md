@@ -26,7 +26,7 @@
 - Existing MinGW workflow does not compile upstream amdgpu-wddm port.
 
 ### Next
-1. Add pinned, reproducible kernel-only EDK2/amdgpu-wddm build to driver-only Actions (LLVM + WDK); no full OS/UEFI build.
+1. Run the new manual kernel-only workflow after the operator confirms Microsoft package terms.
 2. Audit exact PS4F producer and compare with KMD consumer.
 3. Verify Slim PCI ID and resources before MMIO/register-writing port.
 4. Design fail-safe stage gates and rollback, then begin staged KMD port.
