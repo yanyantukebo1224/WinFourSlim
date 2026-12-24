@@ -36,13 +36,13 @@ def validate(data):
 def pack(directory):
     blobs = []
     for suffix in SUFFIXES:
-        candidates = sorted(directory.glob(f"*_{suffix}.bin"))
-        if len(candidates) != 1:
-            raise ValueError(f"expected exactly one *_{suffix}.bin; found {len(candidates)}")
-        data = candidates[0].read_bytes()
+        candidate = directory / f"liverpool_{suffix}.bin"
+        if not candidate.is_file():
+            raise ValueError(f"missing required Liverpool firmware file: {candidate.name}")
+        data = candidate.read_bytes()
         header = HEADER_BYTES[suffix]
         if len(data) < header or len(data) > 65536 or len(data) & 3:
-            raise ValueError(f"{candidates[0].name}: invalid image size for firmware kind")
+            raise ValueError(f"{candidate.name}: invalid image size for firmware kind")
         size_bytes, header_bytes, version = struct.unpack_from("<III", data, 0)
         ucode_size, ucode_offset = struct.unpack_from("<II", data, 20)
         if size_bytes != len(data) or header_bytes != header or version != 1:
