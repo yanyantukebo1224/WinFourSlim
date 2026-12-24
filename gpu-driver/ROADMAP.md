@@ -1,110 +1,102 @@
 # PS4 GPU driver development roadmap
 
-Target: PS4 Slim (Baikal first). Keep any Pro-specific path separate.
-This work covers **only** `gpu-driver/` and its driver-only GitHub Actions;
-it does not rebuild the Windows image, UEFI, hypervisor, or WinFour distro.
+Target: PS4 Slim CUH-2xxx / Baikal B1 first. Keep Pro-specific behavior separate.
+Scope: GPU KMD, UMD, Linux loader, UEFI ACPI handoff and GPU-only validation.
+Do not rebuild the full Windows image/rootfs for ordinary driver iterations.
 
 ## Current WinFour baseline
 
-- WDDM 1.2 KMDOD (display-only) driver.
-- Takes ownership of the UEFI boot framebuffer and copies Windows' display-only
+- `gpu-driver/ps4gpu.c` is a WDDM 1.2 KMDOD/display-only driver.
+- It acquires the UEFI post-display framebuffer and copies Windows' display-only
   presentation updates into it.
-- PCI IDs currently listed in the WinFour INF: `1002:9924` and `1002:9920`.
-- No GCN command submission, GPU memory manager, shader execution, or working
-  Direct3D/Vulkan/OpenGL user-mode driver is implemented in this folder.
-- This baseline is not 3D acceleration and is not yet validated on the target
-  Slim hardware.
+- It has no GCN command submission, GPU memory manager, shader execution or
+  functional 3D UMD.
+- INF currently lists PCI IDs `1002:9924` and `1002:9920`. Do not change them
+  until the actual Slim PCI identity and resources are captured.
+- This baseline is not 3D acceleration.
 
-## Primary technical reference: PS4-EDK2
+## PS4-EDK2 reference findings
 
-Use the public PS4-EDK2 GPU implementation as the primary architectural reference,
-not as a binary blob to drop into WinFour.
+Pinned source reference: `NarYuki/PS4-EDK2` commit
+`041f2ec78e8f88b8cea53353206e310349a6bf93`.
 
-Reference locations:
-- `NarYuki/PS4-EDK2/windows/ps4gpu/README.md`
-- `NarYuki/PS4-EDK2/windows/ps4gpu/ps4gpu.inf`
-- `NarYuki/PS4-EDK2/windows/ps4gpu/build.sh`
-- `NarYuki/PS4-EDK2/windows/ps4gpu/patches/ps4-liverpool.patch`
-- `NarYuki/PS4-EDK2/windows/ps4gpu/umd/`
+The KMD is a Liverpool port of `D-Ogi/amdgpu-wddm` base
+`d58af2be9cc84e4f09ebdc28d1f7a3573ba4ae9e`, compiled with clang-cl/lld-link
+and WDK/SDK 10.0.26100.0. It contains:
+- stage 0: inherited firmware scanout/display-only, no GPU register writes;
+- stage 1: gated Liverpool engine initialization, firmware validation,
+  memory/GART, SDMA, interrupt and fence infrastructure;
+- stage 2: gated full-WDDM/VidMm/command-submission path;
+- UMD components: RADV/Vulkan, Mesa D3D10/11, D3D12 and OpenGL;
+- separate UVD/video decode paths.
 
-The EDK2 work is a Liverpool port of `D-Ogi/amdgpu-wddm` (base `d58af2be` plus its PS4 patch), compiled with clang-cl/lld-link and WDK/SDK 10.0.26100.0. It contains staged Liverpool hardware initialization, firmware validation, memory/GART and SDMA work, interrupt handling, a gated full-WDDM path, and Mesa-derived UMD work.
+**Retail-vs-development distinction:** the upstream README documents the normal
+retail-microcode startup as display-only, with no register written. Stage 1 and
+stage 2 are guarded and are not automatically enabled by merely supplying PS4F.
+The upstream README describes its most tested/full game configuration as using
+development-kit microcode. That microcode is excluded from this project: do not
+fetch, package, commit, or distribute it. Retail microcode has separate Mesa
+compatibility patches for predication, surface sync, indirect draws and pipeline
+statistics, but that does not prove full WDDM stability on this Slim.
 
-**Important stage distinction:** EDK2 source contains stage-1 engine work and stage-2 full-WDDM code, but its documented normal retail-microcode startup is display-only and reports that no GPU register was written. Its README says the best-tested full/game configuration used development-kit microcode. That microcode is not included and is out of scope. Port public source architecture only; enable hardware paths only when they work with legitimate retail firmware from the user's own console. Source presence is not proof that a feature is enabled or works on this Slim.
+Do not claim that every UMD/API is functional because a DLL or INF exists. Verify
+each API and feature level on real hardware. D3D9 is not currently counted as a
+confirmed EDK2 UMD target.
 
-The EDK2 package has Vulkan RADV and a wider Mesa/Direct3D/OpenGL component layout. Audit each UMD individually: a registered DLL or stub export is not proof of functional rendering. Track UVD/video decode separately.
+## WinFour PS4F handoff implementation
 
-Important compatibility work before reuse:
-1. Compare the WinFour EDK2 patch and ACPI table construction against the exact
-   PS4-EDK2 `PS4F` producer and consumer layouts.
-2. Compare PCI identity/subsystem IDs, BAR/MMIO resources, framebuffer ownership,
-   interrupt routing/MSI availability, memory apertures and device reset behavior.
-3. Port the kernel-mode pieces in small, independently buildable stages.
-4. Port or adapt the user-mode driver stack only after the KMD's memory,
-   synchronization and command-submission interfaces are stable.
-5. Keep the WinFour display-only driver as a recovery fallback throughout.
+Source changes now provide an optional runtime path:
+1. `loader/pack-gpu-fw.py` packs eight locally supplied retail firmware images
+   into the PS4GPUFW v1 store. It validates AMD v1.0 per-kind headers, file
+   lengths, microcode ranges, alignment and jump-table bounds.
+2. `loader/ps4-uefi-boot.c` validates the store again, places it at a dedicated
+   crash-region slot (R + 24 MiB), reserves the memory, adds the PS4 GPU GUID
+   HOB and includes the bytes as a kexec segment.
+3. `uefi/Ps4GpuFwAcpiDxe` validates the HOB/store and publishes the PS4F ACPI
+   table. `tools/integrate-gpu-fw-dxe.py` inserts the module into the pinned
+   UefiPayloadPkg DSC/FDF; `build-upl.sh` invokes that integration.
+4. `distro/init` optionally reads `/user/home/windows-gpu-fw.store`. If absent
+   or invalid, PS4F is omitted and the display-only fallback remains.
 
-Do not assume the EDK2 binaries are drop-in compatible: WinFour's firmware,
-hypervisor hand-off, ACPI namespace, Windows build and PCI resource exposure
-must match the driver's expectations.
+No firmware payload is in Git, CI, cache, artifacts or releases. The KMD must
+still validate the actual eight images before any firmware write.
 
-## Staged implementation plan
+## Current CI status (2026-12-24)
 
-1. **Driver-only CI** — build only `gpu-driver/`, validate AMD64 PE format,
-   driver entry/subsystem, INF/catalog/package consistency, and publish a
-   driver-only Actions artifact. No full OS/UEFI image build.
-2. **Reference audit** — record the EDK2 KMD/UMD architecture, upstream base
-   revision, patch set, build dependencies, supported WDDM/DDI levels, and
-   licensing obligations. Add static checks for the PS4F table contract.
-3. **Firmware/ACPI contract** — verify that WinFour exposes the same safe,
-   validated retail firmware data contract expected by the driver. Never add
-   proprietary development-kit microcode to CI or artifacts.
-4. **Kernel display + device lifecycle** — reliable start/stop, framebuffer
-   fallback, modes, power transitions and diagnostics on the target Slim.
-5. **GCN engine bring-up** — adapt the public Liverpool/CIK register and
-   initialization logic in gated stages; validate memory, rings, interrupts,
-   fences and reset independently. Keep acceleration disabled by default.
-6. **User-mode graphics** — integrate compatible D3D/Vulkan/OpenGL components
-   only after kernel interfaces are proven. Add feature-level and stability
-   tests; do not advertise acceleration until tests pass on real hardware.
+- Existing WinFour display-only driver build: passed.
+- Loader + PS4GPUFW packer + C validator: passed at run
+  `51521089985`. The synthetic fixture contains no real firmware.
+- A stricter loader run adding malformed-store rejection is pending.
+- UEFI PS4F DXE payload build initially failed before compiling the new module
+  because EDK2 could not find `llvm-ar`. The workflow now installs LLVM 18 and
+  adds its binary directory to PATH; rerun is in progress.
+- EDK2 kernel-only KMD build is a separate manual workflow and has not been run;
+  its operator must confirm review/acceptance of Microsoft WDK/SDK package terms.
 
+## Next engineering stages
 
-## Compatibility findings (2026-12-24)
+1. Finish UEFI DXE build and linked-image verification; fix module-specific
+   compiler or DSC/FDF errors.
+2. Run the pinned EDK2 KMD kernel-only build, with retail microcode mode and no
+   firmware inputs in CI.
+3. Collect the real Slim PCI identity, BAR/resource ranges, IRQ/MSI and memory
+   map from the Linux start log. Confirm the GPU device ID before INF changes.
+4. Validate PS4F publication and reserved-memory lifetime on the physical Slim.
+5. Port the KMD in guarded stages. Keep stage 0/Basic Display as fallback; do
+   not arm stage 1 until PCI/MMIO/interrupt contracts are verified.
+6. After stable KMD stage 1/2, port UMDs feature-by-feature: RADV/Vulkan,
+   D3D10/11, D3D12 and OpenGL. Apply the retail CP compatibility patches and
+   run API-level tests. Audit UVD separately.
+7. Exceed the reference with stronger firmware parsing/CRC verification,
+   telemetry, automated regressions, rollback, wider API coverage and tuning.
 
-- EDK2 Liverpool INF identifies PCI `1002:9923`; WinFour currently lists `1002:9924` and `1002:9920`. Confirm the actual Slim identity before changing IDs.
-- EDK2 KMD reads eight validated firmware images from the `PS4F` ACPI table. Its consumer expects a 36-byte ACPI header followed by a versioned `PS4GPUFW` store with eight offset/size entries and bounds checks.
-- WinFour's current `patches/edk2-ps4.patch` has no PS4F or Liverpool firmware handoff. Its ACPI changes include a QEMU test-bench path, not the PS4F producer. PS4F is not confirmed in WinFour.
-- EDK2 stage-2 is gated by persistent state/boot-health logic. Preserve safe gating and Microsoft Basic Display recovery.
-- EDK2 build needs pinned upstream source, clang-cl/lld-link and WDK/SDK. Current MinGW CI proves only the small KMDOD build.
+## License and firmware rules
 
-See `EDK2_PORTING_AUDIT.md` for the source-level comparison.
-
-## Roadmap
-
-1. Keep current driver-only CI green.
-2. Add a reproducible kernel-only EDK2/amdgpu-wddm build in Actions (LLVM + WDK); no full OS/UEFI build or firmware blobs.
-3. Resolve PCI IDs, BAR/MMIO, ACPI/PS4F, firmware memory lifetime, MSI, memory apertures and reset ownership.
-4. Port safe KMD lifecycle and stage-1 pieces behind gates; validate each independently.
-5. Enable full WDDM only after stage-1 validation: VidMm, per-process GPU VA, command submission, scheduling, fences and reset.
-6. Port UMDs feature-by-feature: RADV/Vulkan, D3D11/12, OpenGL; audit UVD separately.
-7. Exceed reference with telemetry, regression tests, stricter validation, rollback, API coverage and performance tuning.
-
-## Licensing and firmware rules
-
-- The PS4-EDK2 GPU README identifies its `amdgpu-wddm` derivative and
-  `ps4gpu.sys` as PolyForm Noncommercial License 1.0.0. Review and preserve
-  all upstream notices and license terms before copying, modifying, or
-  redistributing any source or binary. Do not silently relicense it.
-- AMD/Linux source files retain their individual upstream licenses and notices.
-- Do not fetch, commit, embed, publish or redistribute proprietary console
-  firmware or development-kit microcode. CI may build against public source and
-  use test fixtures, but it must not manufacture or package firmware blobs.
-- Use only the firmware/microcode legitimately supplied by the user's own
-  console at runtime, through a documented and validated interface.
-
-## Test policy
-
-- GitHub-hosted Actions can compile and statically inspect x64 driver artifacts;
-  it cannot validate PS4 hardware behavior.
-- Every hardware-dependent change must preserve a recoverable Microsoft Basic
-  Display path. Hardware tests are required before a stage is called working.
-- CI artifacts contain only the driver/package outputs and public test material.
+- The EDK2 amdgpu-wddm derivative and resulting `ps4gpu.sys` are under
+  PolyForm Noncommercial License 1.0.0. Preserve required notices and comply
+  with its noncommercial terms.
+- Preserve AMD/Linux, Mesa, DXVK, vkd3d-proton and other third-party licenses
+  independently. Never silently relicense imported code.
+- Never use or distribute development-kit microcode. CI uses only synthetic
+  firmware fixtures; real retail firmware remains local to the user's own
+  console and must not be uploaded as an artifact.
