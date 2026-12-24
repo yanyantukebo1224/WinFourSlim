@@ -89,15 +89,15 @@ still validate the actual eight images before any firmware write.
   `a01e1fc60a5150339411b53f52a439b63c6f92ebf4e8872e4de0b384c75e38ed`).
 - EDK2 kernel-only KMD build is a separate manual workflow and has not been run;
   its operator must personally review and confirm Microsoft's WDK/SDK package terms.
+- Startup diagnostics now enumerate all AMD display-class PCI functions and capture BAR/IRQ/MSI/resource metadata; `sh -n distro/init` is added to loader CI. Real values still require a Slim boot.
 
 ## Next engineering stages
 
-1. Finish UEFI DXE build and linked-image verification; fix module-specific
-   compiler or DSC/FDF errors.
+1. UEFI DXE build and linked-image verification passed at run `51522935191`; the latest firmware-free artifact is `17741723444`.
 2. Run the pinned EDK2 KMD kernel-only build, with retail microcode mode and no
    firmware inputs in CI.
 3. Collect the real Slim PCI identity, BAR/resource ranges, IRQ/MSI and memory
-   map from the Linux start log. Confirm the GPU device ID before INF changes.
+   map from `/var/lib/ps4-windows/start.log`; the startup scan now enumerates all AMD display-class functions. Confirm the GPU device ID before INF changes.
 4. Validate PS4F publication and reserved-memory lifetime on the physical Slim.
 5. Port the KMD in guarded stages. Keep stage 0/Basic Display as fallback; do
    not arm stage 1 until PCI/MMIO/interrupt contracts are verified.
@@ -105,7 +105,7 @@ still validate the actual eight images before any firmware write.
    D3D10/11, D3D12 and OpenGL. Apply the retail CP compatibility patches and
    run API-level tests. Audit UVD separately.
 See `RETAIL_UMD_PORT_PLAN.md` for the audited retail command-processor differences and UMD port sequence.
-8. Exceed the reference with stronger firmware parsing/CRC verification,
+7. Exceed the reference with stronger firmware parsing/CRC verification,
    telemetry, automated regressions, rollback, wider API coverage and tuning.
 
 ## License and firmware rules
