@@ -18,7 +18,7 @@ WinFour currently has a small WDDM 1.2 KMDOD. PS4-EDK2 has a much larger Liverpo
 - Firmware: PS4F producer is in upstream `Ps4Pkg/Drivers/Ps4AcpiDxe/Ps4AcpiDxe.c`; shared layout is `Ps4Pkg/Include/Guid/Ps4GpuFw.h`. The loader extracts eight Orbis-supplied images into initramfs, `phase4/main.c` packs them into reserved memory and passes a GUID HOB, then Ps4AcpiDxe installs PS4F. The KMD expects a 36-byte ACPI header followed by bounded/versioned `PS4GPUFW` store with eight offset/size entries.
 - Stage 0 preserves firmware scanout/display-only. Stage 1 contains Liverpool hardware/engine initialization. Stage 2 is the gated full-WDDM path. MEC compute engines remain halted during stage 1.
 - Normal retail-microcode startup is documented as `started, display-only, no register written`. README describes development-kit microcode as the most complete/game-tested configuration. Such microcode is out of scope and must never enter source, CI, or artifacts.
-- UMD tree includes Mesa RADV Vulkan and multiple D3D/OpenGL-related components. The stub UMD explicitly returns E_NOTIMPL; package registration is not proof of functional rendering. UVD/video decode requires separate validation.
+- UMD tree includes RADV/Vulkan, radeonsi/D3D10-11, D3D12 and OpenGL components. A separate stub UMD returns E_NOTIMPL; package registration is not proof of functional rendering. The retail CP compatibility patch changes predication, surface sync, indirect draw and pipeline-stat behavior in shared Mesa command-buffer code. UVD reads a separate `liverpool_refresh_uvd.bin` from the driver directory and must be validated independently. See `RETAIL_UMD_PORT_PLAN.md`.
 
 ## Compatibility matrix
 | Area | WinFourSlim | PS4-EDK2 | Status |
