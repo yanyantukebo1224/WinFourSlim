@@ -32,6 +32,36 @@
 4. Design fail-safe stage gates and rollback, then begin staged KMD port.
 5. Audit UMDs individually and add API-level tests after KMD contract works.
 
+
+## 2026-12-24 — PS4F handoff implementation
+
+### Implemented
+- Added `loader/ps4_gpu_fw.h` with the fixed-width PS4GPUFW store/HOB ABI and compile-time size assertions.
+- Added `loader/pack-gpu-fw.py`: local-only packer for eight user-supplied retail firmware images. It validates file sizes, microcode offsets, store bounds, alignment and overlaps. No firmware is downloaded or stored in Git.
+- Updated `loader/ps4-uefi-boot.c`: optional `--gpu-fw-store`, C-side validation, dedicated crash-region slot at R+24 MiB, reserved-memory allocation HOB, PS4 GPU firmware GUID HOB, and kexec segment handoff. Existing boots without the option remain unchanged.
+- Added `uefi/Ps4GpuFwAcpiDxe/`: minimal DXE module that validates the HOB/store and publishes the PS4F ACPI table with checksum. Missing/invalid data leaves PS4F absent.
+- Added `tools/integrate-gpu-fw-dxe.py`; `build-upl.sh` now inserts the module into the pinned Universal Payload DSC/FDF.
+- Updated `distro/init`: looks for `/user/home/windows-gpu-fw.store`; absent store explicitly keeps the display-only fallback.
+- Documented local packer usage in the root README.
+
+### CI
+- First loader CI exposed a missing `OFF_GPU_FW` constant. Fixed the source and reran.
+- Loader + Python packer CI run 51521089985 completed successfully. The run also creates a synthetic test store and passes it through the C validator; no real firmware is present in CI.
+- UEFI PS4F DXE build run 51520890734 is still in progress at the time of this log update. Do not mark the DXE module build as passed until the job and linked-image check finish.
+
+### Not done / blockers
+- No physical Slim boot has tested PS4F publication or the store's reserved-memory lifetime.
+- PS4F table publication does not itself enable GPU register writes or 3D acceleration.
+- Actual Slim PCI ID, BAR/MMIO, interrupt/MSI, VRAM map and reset ownership remain unverified.
+- No EDK2 KMD/Full-WDDM port or target-hardware graphics test yet.
+
+### Next
+1. Finish and inspect the UEFI payload CI; fix any DSC/FDF/EDK2 compile errors.
+2. Run the manual EDK2 KMD kernel-only build after the operator confirms Microsoft WDK/SDK package terms.
+3. Verify real Slim PCI resources and memory map before any MMIO/register-writing path.
+4. Add loader/HOB negative tests and a dry-run integration test; preserve Basic Display fallback.
+5. Begin staged KMD integration only after the handoff and hardware contract are proven.
+
 ## Earlier baseline
 - Added driver-only Actions workflow for WinFour KMDOD.
 - Fixed test-certificate verification in CI.
