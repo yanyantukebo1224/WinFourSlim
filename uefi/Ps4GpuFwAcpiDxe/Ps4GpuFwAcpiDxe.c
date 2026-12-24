@@ -70,7 +70,9 @@ InstallPs4GpuFwTable(VOID)
   }
 
   FwHob = (CONST PS4_GPU_FW_HOB *)GET_GUID_HOB_DATA(Hob);
-  if (FwHob->StorePhys == 0 || FwHob->Reserved != 0 ||
+  if (FwHob->StorePhys == 0 || (FwHob->StorePhys & 0xFFFULL) != 0 ||
+      FwHob->StorePhys > MAX_UINT64 - FwHob->TotalBytes ||
+      FwHob->Reserved != 0 ||
       FwHob->TotalBytes < sizeof(PS4_GPU_FW_STORE) ||
       FwHob->TotalBytes > PS4_GPU_FW_MAX_TOTAL) {
     DEBUG((DEBUG_ERROR, "PS4F: invalid firmware HOB\n"));
