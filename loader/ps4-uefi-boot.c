@@ -39,6 +39,7 @@
 #include <sys/syscall.h>
 #include <unistd.h>
 #include "vdisk.h"
+#include "ps4_gpu_fw.h"
 
 #define KEXEC_ON_CRASH      0x00000001
 #define KEXEC_ARCH_X86_64   (62 << 16)
@@ -64,6 +65,7 @@ static const guid_t G_EXTRA = {0x15a5baf6, 0x1c91, 0x467d, {0x9d, 0xfb, 0x31, 0x
 static const guid_t G_ACPI  = {0x9f9a9506, 0x5597, 0x4515, {0xba, 0xb6, 0x8b, 0xcd, 0xe7, 0x84, 0xba, 0x87}};
 static const guid_t G_DISK  = {0x5053342d, 0x5244, 0x4953, {0x4b, 0x2d, 0x50, 0x53, 0x34, 0x2d, 0x57, 0x31}};
 static const guid_t G_GFX   = {0x39f62cce, 0x6825, 0x4669, {0xbb, 0x56, 0x54, 0x1a, 0xba, 0x75, 0x3a, 0x07}};
+static const guid_t G_GPU_FW = {0x8d3a1f52, 0x4c9e, 0x47b1, {0xa3, 0x64, 0x19, 0x7e, 0x5c, 0x02, 0xb8, 0x41}};
 
 static void die(const char *m) { perror(m); exit(1); }
 
@@ -78,6 +80,26 @@ static uint8_t *slurp(const char *path, size_t *len)
 	if (fread(b, 1, *len, f) != *len) die(path);
 	fclose(f);
 	return b;
+}
+
+static int validate_gpu_fw_store(const uint8_t *data, size_t len)
+{
+	if (!data || len < sizeof(struct ps4_gpu_fw_store) || len > PS4_GPU_FW_MAX_TOTAL)
+		return 0;
+	const struct ps4_gpu_fw_store *store = (const struct ps4_gpu_fw_store *)data;
+	if (store->magic != PS4_GPU_FW_MAGIC || store->version != PS4_GPU_FW_VERSION || store->total_bytes != len)
+		return 0;
+	for (unsigned i = 0; i < PS4_GPU_FW_COUNT; i++) {
+		uint32_t off = store->entries[i].offset, size = store->entries[i].size;
+		if (size < 64 || size > 0x10000 || off < sizeof(*store) || off > len || size > len - off || (off & 3))
+			return 0;
+		for (unsigned j = 0; j < i; j++) {
+			uint32_t jo = store->entries[j].offset, js = store->entries[j].size;
+			if (off < jo + js && jo < off + size)
+				return 0;
+		}
+	}
+	return 1;
 }
 
 /* --- HOB list ------------------------------------------------------------ */
@@ -369,14 +391,22 @@ static void go_panic(void)
 int main(int argc, char **argv)
 {
 	int go = 0, dry = 0, hold = 0;
-	if (argc > 1 && !strcmp(argv[1], "--handover")) go_panic();   /* after --hold */
-	if (argc > 1 && !strcmp(argv[1], "--go")) { go = 1; argv++; argc--; }
-	if (argc > 1 && !strcmp(argv[1], "--hold")) { hold = 1; argv++; argc--; }
-	if (argc > 1 && !strcmp(argv[1], "--dry")) { dry = 1; argv++; argc--; }   /* check only, writes hobs.bin */
-	const char *vdisk = NULL;
-	if (argc > 2 && !strcmp(argv[1], "--vdisk")) { vdisk = argv[2]; argv += 2; argc -= 2; }
-	if (argc != 3 && argc != 4) {
-		fprintf(stderr, "usage: %s [--go|--hold|--dry] [--vdisk vdisk.bin] stub.bin UniversalPayload.elf [disk.img]\n", argv[0]);
+	const char *vdisk = NULL, *gpu_fw_path = NULL, *program = argv[0];
+	if (argc > 1 && !strcmp(argv[1], "--handover")) go_panic();
+	int first = 1;
+	while (first < argc && argv[first][0] == '-') {
+		if (!strcmp(argv[first], "--go")) go = 1;
+		else if (!strcmp(argv[first], "--hold")) hold = 1;
+		else if (!strcmp(argv[first], "--dry")) dry = 1;
+		else if (!strcmp(argv[first], "--vdisk") && first + 1 < argc) vdisk = argv[++first];
+		else if (!strcmp(argv[first], "--gpu-fw-store") && first + 1 < argc) gpu_fw_path = argv[++first];
+		else break;
+		first++;
+	}
+	argc -= first;
+	argv += first;
+	if (argc != 2 && argc != 3) {
+		fprintf(stderr, "usage: %s [--go|--hold|--dry] [--vdisk vdisk.bin] [--gpu-fw-store PS4GPUFW.bin] stub.bin UniversalPayload.elf [disk.img]\n", program);
 		return 2;
 	}
 
@@ -390,8 +420,15 @@ int main(int argc, char **argv)
 	}
 	uint64_t R = crash[0].s;
 	if (crash[0].e - R < REGION_MIN) { fprintf(stderr, "crash region too small\n"); return 1; }
-	size_t vd_len = 0;
-	uint8_t *vd = NULL;
+	size_t vd_len = 0, gpu_fw_len = 0;
+	uint8_t *vd = NULL, *gpu_fw = NULL;
+	if (gpu_fw_path) {
+		gpu_fw = slurp(gpu_fw_path, &gpu_fw_len);
+		if (!validate_gpu_fw_store(gpu_fw, gpu_fw_len)) {
+			fprintf(stderr, "%s: invalid PS4GPUFW store; refusing handoff\n", gpu_fw_path);
+			return 1;
+		}
+	}
 	if (vdisk) {
 		vd = slurp(vdisk, &vd_len);
 		struct vd_cfg *c = (struct vd_cfg *)vd;
@@ -472,6 +509,19 @@ int main(int argc, char **argv)
 	hob_alloc(R + OFF_UPL, OFF_HOB - OFF_UPL, 4 /* EfiBootServicesData */);
 	if (vd)
 		hob_alloc(R + OFF_VDISK, VD_AREA, 0 /* EfiReservedMemoryType: the hypervisor's */);
+	if (gpu_fw) {
+		uint64_t fw_memsz = (gpu_fw_len + 0xfff) & ~0xfffULL;
+		if (crash[0].e - R < OFF_GPU_FW + fw_memsz) {
+			fprintf(stderr, "crash region too small for PS4GPUFW store (need %#llx bytes)\n",
+				(unsigned long long)(OFF_GPU_FW + fw_memsz));
+			return 1;
+		}
+		hob_alloc(R + OFF_GPU_FW, fw_memsz, 0 /* EfiReservedMemoryType */);
+		struct ps4_gpu_fw_hob *gh = (struct ps4_gpu_fw_hob *)hob_guid(&G_GPU_FW, sizeof(*gh));
+		gh->store_phys = R + OFF_GPU_FW;
+		gh->total_bytes = (uint32_t)gpu_fw_len;
+		gh->reserved = 0;
+	}
 	if (disk) {
 		hob_alloc(disk_at, (disk_len + 0xfff) & ~0xfffUL, 4);
 		uint64_t *dd = (uint64_t *)hob_guid(&G_DISK, 16);
@@ -558,6 +608,10 @@ int main(int argc, char **argv)
 	for (int i = 0; i < u.nfv; i++)
 		seg[n++] = (struct kexec_segment){u.fv[i].data, u.fv[i].len, fv_at[i], (u.fv[i].len + 0xfff) & ~0xfffUL};
 	seg[n++] = (struct kexec_segment){hob, HOB_SIZE, hob_base, HOB_SIZE};
+	if (gpu_fw) {
+		size_t fw_memsz = (gpu_fw_len + 0xfff) & ~0xfffUL;
+		seg[n++] = (struct kexec_segment){gpu_fw, gpu_fw_len, R + OFF_GPU_FW, fw_memsz};
+	}
 	if (vd)
 		seg[n++] = (struct kexec_segment){vd, vd_len, R + OFF_VDISK, (vd_len + 0xfff) & ~0xfffUL};
 	if (nruns) {
@@ -572,6 +626,8 @@ int main(int argc, char **argv)
 	printf("HOBs %#lx (%zu bytes)\n", hob_base, hob_len);
 	if (vd)
 		printf("vdisk %#lx (%zu bytes), DMA %#lx\n", R + OFF_VDISK, vd_len, R + OFF_VDISK + VD_DMA_OFF);
+	if (gpu_fw)
+		printf("PS4GPUFW %#lx (%zu bytes), reserved HOB present\\n", R + OFF_GPU_FW, gpu_fw_len);
 	if (disk)
 		printf("disk %#lx (%zu MB, %zu pieces)\n", disk_at, disk_len >> 20, nruns);
 
