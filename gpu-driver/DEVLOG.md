@@ -13,6 +13,11 @@
 - Verified Actions run 51519311739: job `Build PS4 GPU driver (x64)` completed successfully. This validates current KMDOD build and certificate check only, not EDK2 KMD or hardware acceleration.
 - Updated ROADMAP and added EDK2_PORTING_AUDIT.
 
+### Additional work in this pass
+- Added `.github/workflows/gpu-edk2-kernel.yml`: manual, pinned EDK2/amdgpu-wddm kernel-only build using LLVM + WDK/SDK; no UMD, OS image, UEFI, or firmware packaging. It requires the operator to confirm they reviewed and accepted Microsoft WDK/SDK terms.
+- The new workflow has not been run yet; the confirmation is intentionally not supplied by the assistant.
+- Added `EDK2_PORTING_AUDIT.md` and updated the roadmap with the verified stage and compatibility distinctions.
+
 ### Not done / blockers
 - No EDK2 source port merged yet.
 - WinFour PS4F producer/ACPI handoff not present or verified.
