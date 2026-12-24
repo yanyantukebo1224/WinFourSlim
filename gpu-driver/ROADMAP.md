@@ -68,7 +68,8 @@ still validate the actual eight images before any firmware write.
   `51522118897`. It tests valid and corrupted stores using synthetic data only.
 - UEFI PS4F DXE payload build: passed at run `51521930908`. The workflow
   compiled `Ps4GpuFwAcpiDxe.efi`, generated `DXEFV.Fv` and
-  `UniversalPayload.elf`; a follow-up run adds firmware-free artifact upload.
+  `UniversalPayload.elf`; run `51522350192` also uploaded the three
+  firmware-free outputs (artifact ID `17742476029`).
 - EDK2 kernel-only KMD build is a separate manual workflow and has not been run;
   its operator must confirm review/acceptance of Microsoft WDK/SDK package terms.
 
