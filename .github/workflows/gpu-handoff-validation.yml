@@ -28,7 +28,9 @@ jobs:
       - name: Build Linux UEFI handoff loader only
         run: make -C loader ps4-uefi-boot
       - name: Validate PS4GPUFW store packer
-        run: python3 loader/pack-gpu-fw.py --self-test
+        run: |
+          python3 loader/pack-gpu-fw.py --self-test --output "$RUNNER_TEMP/ps4gpu-fw-test.store"
+          loader/ps4-uefi-boot --check-gpu-fw-store "$RUNNER_TEMP/ps4gpu-fw-test.store"
       - name: Check firmware-free build output
         run: |
           test -x loader/ps4-uefi-boot
