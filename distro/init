@@ -639,11 +639,29 @@ fi
 # status squares, to see from a photo where it stops on the Windows logo
 GPU_SYS=/sys/bus/pci/devices/0000:00:01.0
 GPUID="$(cat "$GPU_SYS/device" 2>/dev/null)"
-# Record the real Liverpool PCI identity/resources before deciding which KMD path
-# may be tested. This is read-only; no BAR is mapped or modified here.
+# Record every AMD display-class PCI function, not only the currently expected
+# BDF. This is read-only: no BAR is mapped, probed or modified here.
+for d in /sys/bus/pci/devices/*; do
+    [ -d "$d" ] || continue
+    vendor="$(cat "$d/vendor" 2>/dev/null)"
+    class="$(cat "$d/class" 2>/dev/null)"
+    [ "$vendor" = 0x1002 ] || continue
+    case "$class" in 0x03*) ;; *) continue ;; esac
+    log "GPU PCI function: ${d##*/}"
+    for f in vendor device subsystem_vendor subsystem_device class irq msi_bus resource numa_node local_cpus; do
+        [ -r "$d/$f" ] && log "GPU PCI ${d##*/} $f: $(cat "$d/$f" 2>/dev/null | tr '\n' ';')"
+    done
+    if [ -L "$d/driver" ]; then
+        log "GPU PCI ${d##*/} driver: $(readlink "$d/driver" 2>/dev/null)"
+    else
+        log "GPU PCI ${d##*/} driver: unbound"
+    fi
+done
+# Preserve the existing BDF-specific model selection until real Slim logs
+# confirm which PCI function is the display controller.
 if [ -d "$GPU_SYS" ]; then
     for f in vendor device subsystem_vendor subsystem_device class irq msi_bus resource; do
-        [ -r "$GPU_SYS/$f" ] && log "GPU PCI $f: $(cat "$GPU_SYS/$f" 2>/dev/null | tr '\n' ';')"
+        [ -r "$GPU_SYS/$f" ] && log "GPU PCI expected-BDF $f: $(cat "$GPU_SYS/$f" 2>/dev/null | tr '\n' ';')"
     done
 fi
 if [ "$GPUID" = 0x9920 ] && [ -f "$LIB/stub-fat.bin" ]; then
