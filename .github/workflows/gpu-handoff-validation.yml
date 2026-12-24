@@ -1,0 +1,35 @@
+name: PS4 GPU handoff — loader validation
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "loader/**"
+      - ".github/workflows/gpu-handoff-validation.yml"
+  pull_request:
+    paths:
+      - "loader/**"
+      - ".github/workflows/gpu-handoff-validation.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: gpu-handoff-validation-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  loader-and-store:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build Linux UEFI handoff loader only
+        run: make -C loader ps4-uefi-boot
+      - name: Validate PS4GPUFW store packer
+        run: python3 loader/pack-gpu-fw.py --self-test
+      - name: Check firmware-free build output
+        run: |
+          test -x loader/ps4-uefi-boot
+          ! find loader -maxdepth 2 -type f \( -name '*.bin' -o -name '*.rom' \) | grep -q .
