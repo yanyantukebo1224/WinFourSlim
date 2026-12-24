@@ -105,6 +105,13 @@
 - Expanded loader CI run 51522440788 to reject overlapping firmware entries as well as a corrupted header; passed.
 - UEFI payload + artifact workflow 51522350192 completed successfully. It built and uploaded `UniversalPayload.elf`, `Ps4GpuFwAcpiDxe.efi` and `DXEFV.Fv` as firmware-free artifact ID 17742476029: https://github.com/yanyantukebo1224/WinFourSlim/actions/runs/51522350192/artifacts/17742476029.
 
+
+## 2026-12-24 — DXE pointer validation hardening
+
+- Hardened the PS4F DXE publisher: requires the store physical address to be page-aligned and rejects address+length overflow before dereferencing it.
+- Linked the firmware-free PS4F Universal Payload artifact from the root README. The previous artifact run 51522350192 succeeded; a new UEFI build is triggered for the pointer-validation change.
+- Loader CI remains green after the invalid-store fallback change (run 51522518335).
+
 ## Earlier baseline
 - Added driver-only Actions workflow for WinFour KMDOD.
 - Fixed test-certificate verification in CI.
