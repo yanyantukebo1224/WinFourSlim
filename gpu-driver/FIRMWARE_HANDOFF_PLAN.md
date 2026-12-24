@@ -55,8 +55,9 @@ Shared layout from `Ps4Pkg/Include/Guid/Ps4GpuFw.h`:
 On a separate machine with Python 3, put the eight matching **retail firmware
 files from the user's own console** in one directory. Use one consistent
 Liverpool firmware set, with filenames ending in:
-`_pfp.bin`, `_me.bin`, `_ce.bin`, `_mec.bin`, `_mec2.bin`, `_rlc.bin`,
-`_sdma.bin`, and `_sdma1.bin`.
+`liverpool_pfp.bin`, `liverpool_me.bin`, `liverpool_ce.bin`,
+`liverpool_mec.bin`, `liverpool_mec2.bin`, `liverpool_rlc.bin`,
+`liverpool_sdma.bin`, and `liverpool_sdma1.bin`.
 
 Run:
 
