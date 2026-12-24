@@ -46,11 +46,11 @@ def pack(directory):
         size_bytes, header_bytes, version = struct.unpack_from("<III", data, 0)
         ucode_size, ucode_offset = struct.unpack_from("<II", data, 20)
         if size_bytes != len(data) or header_bytes != header or version != 1:
-            raise ValueError(f"{candidates[0].name}: wrong size/header/version (expected v1.0 header {header})")
+            raise ValueError(f"{candidate.name}: wrong size/header/version (expected v1.0 header {header})")
         if not ucode_size or ucode_size & 3 or ucode_offset & 3 or ucode_offset < header:
-            raise ValueError(f"{candidates[0].name}: invalid microcode size/alignment")
+            raise ValueError(f"{candidate.name}: invalid microcode size/alignment")
         if ucode_offset > len(data) or ucode_size > len(data) - ucode_offset:
-            raise ValueError(f"{candidates[0].name}: invalid microcode range")
+            raise ValueError(f"{candidate.name}: invalid microcode range")
         if suffix in ("pfp", "me", "ce", "mec", "mec2"):
             jt_offset, jt_size = struct.unpack_from("<II", data, 36)
         elif suffix in ("sdma", "sdma1"):
@@ -59,7 +59,7 @@ def pack(directory):
             jt_offset, jt_size = 0, 0
         words = ucode_size // 4
         if jt_size and (jt_offset > words or jt_size > words - jt_offset):
-            raise ValueError(f"{candidates[0].name}: jump table exceeds microcode")
+            raise ValueError(f"{candidate.name}: jump table exceeds microcode")
         blobs.append(data)
 
     out = bytearray(HEADER_SIZE)
