@@ -9,7 +9,7 @@ WinFour currently has a small WDDM 1.2 KMDOD. PS4-EDK2 has a much larger Liverpo
 - `gpu-driver/ps4gpu.c` acquires/maps the post-display framebuffer and copies display-only present updates. The ISR returns FALSE.
 - No GCN command submission, GPU memory manager, shader execution, or working 3D UMD is present in this folder.
 - INF IDs are `1002:9924` and `1002:9920`; do not change them until actual Slim PCI identity is confirmed.
-- `patches/edk2-ps4.patch` contains no `PS4F`, `liverpool_pfp`, or `GetSystemFirmwareTable` firmware handoff. Its ACPI test-bench additions are explicitly QEMU-oriented. The existing Linux loader builds a HOB list but has no GPU firmware HOB; this repository also lacks upstream `phase4/` and `Ps4AcpiDxe`. PS4F is not established in this fork.
+- `patches/edk2-ps4.patch` still contains no PS4F producer. The WinFour Linux loader now has an optional PS4GPUFW store segment and GUID HOB; a new minimal `uefi/Ps4GpuFwAcpiDxe` module publishes PS4F. The module is integrated into the Universal Payload build by `tools/integrate-gpu-fw-dxe.py`. Its UEFI build is pending CI, and physical hardware behavior is unverified.
 
 ## PS4-EDK2 confirmed state
 - Upstream base: `D-Ogi/amdgpu-wddm` commit prefix `d58af2be`, plus `ps4-liverpool.patch`.
@@ -26,7 +26,7 @@ WinFour currently has a small WDDM 1.2 KMDOD. PS4-EDK2 has a much larger Liverpo
 | KMD | WDDM 1.2 KMDOD | amdgpu-wddm Liverpool KMD | Not drop-in |
 | PCI ID | 9924 / 9920 | 9923 | Verify on actual Slim |
 | Boot framebuffer | Acquire/map/copy | Preserved in stage 0 | Concept reusable |
-| PS4F | Not found in platform patch | Consumer expects PS4F | Missing/unverified |
+| PS4F | Optional loader HOB + new DXE publisher | HOB consumer + ACPI table | Implemented in source; UEFI CI/hardware pending |
 | GCN init | None | Staged Liverpool code | Not ported |
 | VRAM/GART/VidMm | None | Staged KMD path | Not ported |
 | SDMA/rings/fences | None | Staged engine/full-WDDM | Not ported |
@@ -46,6 +46,6 @@ WinFour currently has a small WDDM 1.2 KMDOD. PS4-EDK2 has a much larger Liverpo
 ## Next
 - [x] Add pinned kernel-only EDK2/amdgpu-wddm Actions workflow (LLVM + WDK), no firmware inputs. Manual run is pending operator confirmation of Microsoft package terms.
 - [x] Locate upstream PS4F producer and trace the loader → phase4 → HOB → Ps4AcpiDxe → KMD contract.
-- [ ] Design the WinFour loader/UEFI equivalent; this crosses the current GPU-driver-only scope and remains unimplemented.
+- [x] Implement optional WinFour loader PS4GPUFW HOB and minimal PS4F DXE publisher. UEFI build and target-hardware validation remain pending.
 - [ ] Confirm real Slim PCI ID/resources from Windows hardware report.
 - [ ] Define staged gates and rollback before MMIO porting.
