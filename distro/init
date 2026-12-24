@@ -656,7 +656,7 @@ log "southbridge glue $(cat /sys/bus/pci/devices/0000:00:14.4/device 2>/dev/null
 GPU_FW=""
 if [ -f /mnt/ps4/home/windows-gpu-fw.store ]; then
     GPU_FW="--gpu-fw-store /mnt/ps4/home/windows-gpu-fw.store"
-    log "PS4 GPU firmware store found; PS4F handoff enabled"
+    log "PS4 GPU firmware store found; loader will validate it before PS4F handoff"
 else
     log "PS4 GPU firmware store absent; display-only fallback remains"
 fi
