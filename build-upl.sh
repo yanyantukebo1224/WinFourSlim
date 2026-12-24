@@ -10,6 +10,8 @@ if [ ! -d edk2 ]; then
     && git -C edk2 apply "$PWD/patches/edk2-ps4.patch" && make -C edk2/BaseTools || exit 1
 fi
 cd edk2 || exit 1
+. "$PWD/../tools/integrate-gpu-fw-dxe.py" 2>/dev/null || true
+python3 "$PWD/../tools/integrate-gpu-fw-dxe.py" "$PWD"
 export PATH="$PWD/../tools/acpica/usr/bin:$PATH" WORKSPACE="$PWD"
 . ./edksetup.sh >/dev/null 2>&1
 exec python3 UefiPayloadPkg/UniversalPayloadBuild.py -t GCC -b DEBUG \
