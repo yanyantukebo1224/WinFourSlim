@@ -54,6 +54,9 @@
 #define LIST_MAX  0x800000
 #define OFF_VDISK 0x1000000    /* vdisk.h: VD_AREA bytes */
 
+/* Dedicated physical slot after the optional 8 MiB vdisk region. */
+#define OFF_GPU_FW 0x1800000
+
 _Static_assert(sizeof(struct ps4_gpu_fw_store) == 80, "PS4GPUFW store ABI mismatch");
 _Static_assert(sizeof(struct ps4_gpu_fw_hob) == 16, "PS4GPUFW HOB ABI mismatch");
 
