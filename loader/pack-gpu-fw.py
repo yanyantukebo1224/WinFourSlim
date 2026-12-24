@@ -14,6 +14,7 @@ VERSION = 1
 MAX_TOTAL = 256 * 1024
 SUFFIXES = ("pfp", "me", "ce", "mec", "mec2", "rlc", "sdma", "sdma1")
 HEADER_SIZE = 80
+HEADER_BYTES = {"pfp": 44, "me": 44, "ce": 44, "mec": 44, "mec2": 44, "rlc": 52, "sdma": 48, "sdma1": 48}
 
 
 def validate(data):
@@ -39,13 +40,26 @@ def pack(directory):
         if len(candidates) != 1:
             raise ValueError(f"expected exactly one *_{suffix}.bin; found {len(candidates)}")
         data = candidates[0].read_bytes()
-        if not 64 <= len(data) <= 65536:
-            raise ValueError(f"{candidates[0].name}: size outside 64..65536")
-        if len(data) < 28:
-            raise ValueError(f"{candidates[0].name}: truncated firmware header")
+        header = HEADER_BYTES[suffix]
+        if len(data) < header or len(data) > 65536 or len(data) & 3:
+            raise ValueError(f"{candidates[0].name}: invalid image size for firmware kind")
+        size_bytes, header_bytes, version = struct.unpack_from("<III", data, 0)
         ucode_size, ucode_offset = struct.unpack_from("<II", data, 20)
+        if size_bytes != len(data) or header_bytes != header or version != 1:
+            raise ValueError(f"{candidates[0].name}: wrong size/header/version (expected v1.0 header {header})")
+        if not ucode_size or ucode_size & 3 or ucode_offset & 3 or ucode_offset < header:
+            raise ValueError(f"{candidates[0].name}: invalid microcode size/alignment")
         if ucode_offset > len(data) or ucode_size > len(data) - ucode_offset:
-            raise ValueError(f"{candidates[0].name}: invalid microcode offset/size")
+            raise ValueError(f"{candidates[0].name}: invalid microcode range")
+        if suffix in ("pfp", "me", "ce", "mec", "mec2"):
+            jt_offset, jt_size = struct.unpack_from("<II", data, 36)
+        elif suffix in ("sdma", "sdma1"):
+            jt_offset, jt_size = struct.unpack_from("<II", data, 40)
+        else:
+            jt_offset, jt_size = 0, 0
+        words = ucode_size // 4
+        if jt_size and (jt_offset > words or jt_size > words - jt_offset):
+            raise ValueError(f"{candidates[0].name}: jump table exceeds microcode")
         blobs.append(data)
 
     out = bytearray(HEADER_SIZE)
@@ -70,6 +84,7 @@ def self_test():
         root = pathlib.Path(td)
         for suffix in SUFFIXES:
             blob = bytearray(128)
+            struct.pack_into("<III", blob, 0, 128, HEADER_BYTES[suffix], 1)
             struct.pack_into("<II", blob, 20, 64, 64)
             (root / f"liverpool_{suffix}.bin").write_bytes(blob)
         data = pack(root)
