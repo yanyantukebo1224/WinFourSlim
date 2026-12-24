@@ -120,7 +120,7 @@ writes or 3D acceleration.
 
 ### Building the EDK2 kernel driver
 
-The separate **PS4 GPU — EDK2 kernel-only build** workflow builds only the
+The separate [**PS4 GPU — EDK2 kernel-only build**](https://github.com/yanyantukebo1224/WinFourSlim/actions/workflows/gpu-edk2-kernel.yml) workflow builds only the
 pinned Liverpool `ps4gpu.sys` kernel driver. It does not build the Windows
 image, rootfs, UEFI payload, or user-mode drivers, and it does not download or
 package firmware. It is a manual workflow because its WDK/SDK setup requires
