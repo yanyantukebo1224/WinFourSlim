@@ -1,0 +1,121 @@
+name: PS4 GPU — EDK2 kernel-only build
+
+on:
+  workflow_dispatch:
+    inputs:
+      microsoft_wdk_sdk_terms_accepted:
+        description: I have reviewed and accepted the Microsoft WDK/SDK package terms for this build.
+        type: boolean
+        required: true
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: gpu-edk2-kernel-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  kernel-only:
+    if: inputs.microsoft_wdk_sdk_terms_accepted == true
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - name: Check out WinFourSlim
+        uses: actions/checkout@v4
+
+      - name: Install build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang lld llvm python3 git unzip curl
+
+      - name: Fetch pinned PS4-EDK2 reference patch
+        env:
+          EDK2_COMMIT: 041f2ec78e8f88b8cea53353206e310349a6bf93
+        run: |
+          set -euo pipefail
+          git init "$RUNNER_TEMP/ps4-edk2"
+          git -C "$RUNNER_TEMP/ps4-edk2" fetch --depth=1 https://github.com/NarYuki/PS4-EDK2.git "$EDK2_COMMIT"
+          git -C "$RUNNER_TEMP/ps4-edk2" checkout --detach FETCH_HEAD
+          test "$(git -C "$RUNNER_TEMP/ps4-edk2" rev-parse HEAD)" = "$EDK2_COMMIT"
+
+      - name: Install pinned WDK and SDK headers
+        env:
+          WDK_PACKAGE_VERSION: 10.0.26100.6584
+          SDK_DIR_VERSION: 10.0.26100.0
+        run: |
+          set -euo pipefail
+          root="$RUNNER_TEMP/wdk"
+          for package in microsoft.windows.wdk.x64 microsoft.windows.sdk.cpp; do
+            mkdir -p "$root/$package"
+            url="https://api.nuget.org/v3-flatcontainer/$package/$WDK_PACKAGE_VERSION/$package.$WDK_PACKAGE_VERSION.nupkg"
+            curl -fL --retry 3 "$url" -o "$RUNNER_TEMP/$package.nupkg"
+            unzip -q "$RUNNER_TEMP/$package.nupkg" -d "$root/$package"
+            rm "$RUNNER_TEMP/$package.nupkg"
+            for kind in Include Lib; do
+              base="$root/$package/c/$kind"
+              if [ -d "$base" ] && [ ! -d "$base/$SDK_DIR_VERSION" ]; then
+                actual="$(find "$base" -mindepth 1 -maxdepth 1 -type d -name '10.*' | head -n1)"
+                test -n "$actual"
+                mv "$actual" "$base/$SDK_DIR_VERSION"
+              fi
+            done
+          done
+          python3 windows/tools/wdk-fixcase.py \
+            "$root/microsoft.windows.wdk.x64/c/Include/$SDK_DIR_VERSION/km" \
+            "$root/microsoft.windows.wdk.x64/c/Include/$SDK_DIR_VERSION/km/crt" \
+            "$root/microsoft.windows.wdk.x64/c/Include/$SDK_DIR_VERSION/shared" \
+            "$root/microsoft.windows.sdk.cpp/c/Include/$SDK_DIR_VERSION/shared" \
+            "$root/microsoft.windows.sdk.cpp/c/Include/$SDK_DIR_VERSION/um"
+
+      - name: Build EDK2 Liverpool kernel driver only
+        env:
+          AMDGPU_WDDM: ${{ runner.temp }}/amdgpu-wddm
+          WDK: ${{ runner.temp }}/wdk
+          PS4GPU_KIT_UCODE: "0"
+        working-directory: ${{ runner.temp }}/ps4-edk2/windows/ps4gpu
+        run: |
+          set -euo pipefail
+          git init "$AMDGPU_WDDM"
+          git -C "$AMDGPU_WDDM" fetch --depth=1 https://github.com/NarYuki/amdgpu-wddm.git d58af2be9cc84e4f09ebdc28d1f7a3573ba4ae9e
+          git -C "$AMDGPU_WDDM" checkout --detach FETCH_HEAD
+          test "$(git -C "$AMDGPU_WDDM" rev-parse HEAD)" = "d58af2be9cc84e4f09ebdc28d1f7a3573ba4ae9e"
+          ./build.sh --apply
+          ./build.sh --kernel-only
+          test -s out/ps4gpu.sys
+          if find out -type f \( -iname '*.bin' -o -iname '*.rom' \) | grep -q .; then
+            echo "Unexpected firmware blob in build output" >&2
+            exit 1
+          fi
+
+      - name: Prepare license notice
+        working-directory: ${{ runner.temp }}/ps4-edk2/windows/ps4gpu
+        run: |
+          mkdir -p out/artifact
+          cp out/ps4gpu.sys out/artifact/
+          [ ! -f out/ps4gpu.pdb ] || cp out/ps4gpu.pdb out/artifact/
+          [ ! -f out/ps4gpu.map ] || cp out/ps4gpu.map out/artifact/
+          cat > out/artifact/NOTICE.txt <<'NOTICE'
+          Required Notice: Copyright (c) 2026 D-Ogi. Licensed under the PolyForm Noncommercial License 1.0.0 (https://polyformproject.org/licenses/noncommercial/1.0.0).
+
+          Required Notice: Unofficial community project, not affiliated with or endorsed by AMD, ASRock or Microsoft. Genuine releases are published only by D-Ogi, as source code with signed checksums (see SECURITY.md). Tester pre-releases are binary zips published by D-Ogi on the GitHub releases page of D-Ogi/amdgpu-wddm, with their SHA256 in the release notes and in manifest.json. A binary obtained anywhere else does not come from this project.
+
+          This PS4 Liverpool port is built from the pinned public PS4-EDK2 patch and amdgpu-wddm base. This artifact is not an official D-Ogi release. Third-party AMD source retains its own license.
+          NOTICE
+
+      - name: Upload kernel-only artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ps4gpu-edk2-kernel-only
+          path: ${{ runner.temp }}/ps4-edk2/windows/ps4gpu/out/artifact/*
+          if-no-files-found: error
+          retention-days: 14
+
+  terms-not-accepted:
+    if: inputs.microsoft_wdk_sdk_terms_accepted != true
+    runs-on: ubuntu-24.04
+    steps:
+      - run: |
+          echo "Review the Microsoft WDK/SDK package terms, then re-run this workflow with the confirmation enabled."
+          exit 1
