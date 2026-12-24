@@ -112,6 +112,14 @@
 - Linked the firmware-free PS4F Universal Payload artifact from the root README. The previous artifact run 51522350192 succeeded; a new UEFI build is triggered for the pointer-validation change.
 - Loader CI remains green after the invalid-store fallback change (run 51522518335).
 
+
+## 2026-12-24 — EDK2 stage ladder and DXE memory-range validation
+
+- Added the upstream stage 0-8 ladder to ROADMAP and the audit: display-only; BAR5/MC check; GART; MSI interrupt ring; RLC/CP+GFX ring; SDMA; VMID1; SDMA paging; then full WDDM armed across two starts with boot-loop guard.
+- Hardened the PS4F DXE module to require the store's page-aligned physical range to be covered by an EfiReservedMemoryType allocation HOB before dereferencing it.
+- UEFI build run 51522935191 is compiling this reserved-memory check; artifact upload will follow if the module and firmware volume verify.
+- Reminder: none of the GPU stages above has been enabled on the physical Slim. Stage 0 remains the only validated safe baseline in the upstream design.
+
 ## Earlier baseline
 - Added driver-only Actions workflow for WinFour KMDOD.
 - Fixed test-certificate verification in CI.
