@@ -42,6 +42,10 @@ jobs:
         run: |
           set -euo pipefail
           image="$(find edk2/Build -type f -name UniversalPayload.elf | head -n1)"
-          test -n "$image"
-          grep -aFq 'PS4F:' "$image"
-          file "$image"
+          module="$(find edk2/Build -type f -name Ps4GpuFwAcpiDxe.efi | head -n1)"
+          fv="$(find edk2/Build -type f -name DXEFV.Fv | head -n1)"
+          test -n "$image" && test -s "$image"
+          test -n "$module" && test -s "$module"
+          test -n "$fv" && test -s "$fv"
+          grep -aFq 'PS4F:' "$module"
+          file "$image" "$module" "$fv"
