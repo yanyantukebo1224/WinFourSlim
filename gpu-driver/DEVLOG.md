@@ -141,3 +141,17 @@
 - Added driver-only Actions workflow for WinFour KMDOD.
 - Fixed test-certificate verification in CI.
 - Established GPU driver roadmap.
+
+
+## 2026-12-24 — broader read-only PCI inventory
+
+- Expanded `distro/init` diagnostics to enumerate every AMD vendor `1002` PCI function with display-class code `0x03*`, instead of relying only on the expected `0000:00:01.0` BDF.
+- The log now records each matching function's BDF, vendor/device/subsystem IDs, class, IRQ, MSI bus state, BAR resource ranges, NUMA node, local CPU mask, and bound driver symlink when available.
+- Kept the existing `0000:00:01.0` lookup and Slim/legacy stub selection unchanged; the new scan is observational only and does not map, probe, or write BARs.
+- Updated `gpu-handoff-validation.yml` to run `sh -n distro/init` and to trigger when `distro/init` changes.
+- This change is intended to avoid missing the real GPU if its PCI BDF differs from the current assumption. It still requires a physical boot to produce meaningful values.
+
+### Next
+1. Confirm the loader/diagnostic CI run passes.
+2. Collect the next Slim `/var/lib/ps4-windows/start.log` and use the enumerated display-class PCI function as the hardware identity source.
+3. Do not change PCI IDs, map BARs, or enable Stage 1 until the report is reviewed.
