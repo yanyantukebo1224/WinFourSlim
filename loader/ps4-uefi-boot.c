@@ -88,6 +88,28 @@ static uint8_t *slurp(const char *path, size_t *len)
 	return b;
 }
 
+static uint8_t *slurp_optional(const char *path, size_t *len)
+{
+	FILE *f = fopen(path, "rb");
+	if (!f) return NULL;
+	if (fseek(f, 0, SEEK_END) != 0) { fclose(f); return NULL; }
+	long n = ftell(f);
+	if (n < 0 || (unsigned long)n > PS4_GPU_FW_MAX_TOTAL || fseek(f, 0, SEEK_SET) != 0) {
+		fclose(f);
+		return NULL;
+	}
+	uint8_t *b = malloc(n ? (size_t)n : 1);
+	if (!b) { fclose(f); return NULL; }
+	if (fread(b, 1, (size_t)n, f) != (size_t)n) {
+		free(b);
+		fclose(f);
+		return NULL;
+	}
+	fclose(f);
+	*len = (size_t)n;
+	return b;
+}
+
 static int validate_gpu_fw_store(const uint8_t *data, size_t len)
 {
 	if (!data || len < sizeof(struct ps4_gpu_fw_store) || len > PS4_GPU_FW_MAX_TOTAL)
@@ -439,10 +461,22 @@ int main(int argc, char **argv)
 	size_t vd_len = 0, gpu_fw_len = 0;
 	uint8_t *vd = NULL, *gpu_fw = NULL;
 	if (gpu_fw_path) {
-		gpu_fw = slurp(gpu_fw_path, &gpu_fw_len);
-		if (!validate_gpu_fw_store(gpu_fw, gpu_fw_len)) {
-			fprintf(stderr, "%s: invalid PS4GPUFW store; refusing handoff\n", gpu_fw_path);
-			return 1;
+		gpu_fw = slurp_optional(gpu_fw_path, &gpu_fw_len);
+		if (!gpu_fw) {
+			fprintf(stderr, "%s: optional PS4GPUFW store unreadable; continuing without PS4F\n", gpu_fw_path);
+		} else if (!validate_gpu_fw_store(gpu_fw, gpu_fw_len)) {
+			fprintf(stderr, "%s: invalid PS4GPUFW store; ignoring it and continuing display-only\n", gpu_fw_path);
+			free(gpu_fw);
+			gpu_fw = NULL;
+			gpu_fw_len = 0;
+		} else {
+			uint64_t fw_memsz = (gpu_fw_len + 0xfff) & ~0xfffULL;
+			if (crash[0].e - R < OFF_GPU_FW + fw_memsz) {
+				fprintf(stderr, "crash region too small for PS4GPUFW; ignoring store and continuing display-only\n");
+				free(gpu_fw);
+				gpu_fw = NULL;
+				gpu_fw_len = 0;
+			}
 		}
 	}
 	if (vdisk) {
@@ -527,11 +561,6 @@ int main(int argc, char **argv)
 		hob_alloc(R + OFF_VDISK, VD_AREA, 0 /* EfiReservedMemoryType: the hypervisor's */);
 	if (gpu_fw) {
 		uint64_t fw_memsz = (gpu_fw_len + 0xfff) & ~0xfffULL;
-		if (crash[0].e - R < OFF_GPU_FW + fw_memsz) {
-			fprintf(stderr, "crash region too small for PS4GPUFW store (need %#llx bytes)\n",
-				(unsigned long long)(OFF_GPU_FW + fw_memsz));
-			return 1;
-		}
 		hob_alloc(R + OFF_GPU_FW, fw_memsz, 0 /* EfiReservedMemoryType */);
 		struct ps4_gpu_fw_hob *gh = (struct ps4_gpu_fw_hob *)hob_guid(&G_GPU_FW, sizeof(*gh));
 		gh->store_phys = R + OFF_GPU_FW;
