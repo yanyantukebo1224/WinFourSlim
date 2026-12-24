@@ -83,3 +83,35 @@ BTC: `bc1qurykr6wjwsajpatrsyhmvutz3xy526jumncm4l`
 ## License
 
 GPL-2.0 (see [LICENSE](LICENSE)). The EDK2 changes in `patches/` stay under EDK2's BSD-2-Clause-Patent license, and the ReactOS/Microsoft headers in `gpu-driver/inc/` under theirs.
+
+
+## Experimental PS4 GPU firmware handoff (PS4F)
+
+The Slim GPU work now has an optional, fail-closed firmware handoff path. The
+normal boot path is unchanged: if no local firmware store is supplied, UEFI
+does not publish PS4F and Windows keeps the existing display-only fallback.
+
+To prepare a store on a separate Linux/macOS/Windows machine with Python 3:
+
+1. Place the eight matching **retail firmware files from your own console** in
+   one directory. The names must end in `_pfp.bin`, `_me.bin`, `_ce.bin`,
+   `_mec.bin`, `_mec2.bin`, `_rlc.bin`, `_sdma.bin`, and `_sdma1.bin`.
+   Use one consistent GPU family; do not mix files from different consoles.
+2. Run:
+   ```sh
+   python3 loader/pack-gpu-fw.py --directory /path/to/amdgpu --output windows-gpu-fw.store
+   ```
+3. Copy `windows-gpu-fw.store` to `/user/home/` on the PS4.
+
+The Linux startup checks for `/user/home/windows-gpu-fw.store`. When present,
+the loader validates the PS4GPUFW header, all eight entries, bounds, alignment
+and overlap, then places it in a dedicated reserved crash-kernel region and
+adds the PS4_GPU_FW_HOB. The UEFI DXE module validates it again before
+publishing the `PS4F` ACPI table. If absent or invalid, the handoff is refused
+and the existing display-only path remains available.
+
+**Firmware is never included in this repository, CI, build cache, release
+artifacts, or logs.** The packer does not download firmware. Do not use
+development-kit microcode. This experimental path has not yet been validated
+on a physical PS4 Slim; PS4F publication alone does not enable GCN register
+writes or 3D acceleration.
