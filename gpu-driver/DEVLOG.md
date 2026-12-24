@@ -94,7 +94,7 @@
 - Restricted the packer to exact `liverpool_*.bin` names for the Slim target; it no longer accepts Gladius/Pro images by accident.
 - Fixed a stale error-message variable reference found during source review.
 - Loader/PS4GPUFW CI run 51522118897 passed: Linux loader compiled, synthetic store packed, C validator accepted the valid fixture and rejected the corrupted header, and no firmware blob was produced.
-- The EDK2 UEFI build has already compiled the DXE module and built UniversalPayload/DXEFV once; the corrected verification run is still pending.
+- The EDK2 UEFI build passed at run 51521930908; a new run will also upload the firmware-free payload artifacts.
 
 ## Earlier baseline
 - Added driver-only Actions workflow for WinFour KMDOD.
