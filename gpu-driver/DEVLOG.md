@@ -117,8 +117,25 @@
 
 - Added the upstream stage 0-8 ladder to ROADMAP and the audit: display-only; BAR5/MC check; GART; MSI interrupt ring; RLC/CP+GFX ring; SDMA; VMID1; SDMA paging; then full WDDM armed across two starts with boot-loop guard.
 - Hardened the PS4F DXE module to require the store's page-aligned physical range to be covered by an EfiReservedMemoryType allocation HOB before dereferencing it.
-- UEFI build run 51522935191 is compiling this reserved-memory check; artifact upload will follow if the module and firmware volume verify.
+- UEFI build run 51522935191 completed successfully. The `build-universal-payload` job compiled `Ps4GpuFwAcpiDxe.efi`, verified the module/FV outputs, and uploaded the firmware-free `universal-payload-ps4f` artifact (ID `17741723444`).
+- Artifact SHA-256: `a01e1fc60a5150339411b53f52a439b63c6f92ebf4e8872e4de0b384c75e38ed`.
+- The latest DXE now requires the page-aligned PS4F store range to be covered by an `EfiReservedMemoryType` allocation HOB before it dereferences the store.
 - Reminder: none of the GPU stages above has been enabled on the physical Slim. Stage 0 remains the only validated safe baseline in the upstream design.
+
+
+## 2026-12-24 — PS4F reserved-memory validation build passed
+
+- Confirmed GitHub Actions run `51522935191` completed with conclusion `success` (run number 6, commit `532c16406929f6bc47c3b1cccc416d95bac588bb`).
+- All build, PS4F module verification, and firmware-free artifact upload steps passed.
+- Artifact `universal-payload-ps4f` (ID `17741723444`) contains the Universal Payload, `Ps4GpuFwAcpiDxe.efi`, and `DXEFV.Fv`; SHA-256 `a01e1fc60a5150339411b53f52a439b63c6f92ebf4e8872e4de0b384c75e38ed`.
+- Updated the root README and handoff/roadmap status to point to this newest artifact.
+- This is a build-time result only. No PS4 Slim boot, real firmware-store test, GPU MMIO, KMD initialization, or 3D acceleration has been validated.
+
+### Next
+1. Operator reviews Microsoft's WDK/SDK package terms and manually starts the EDK2 kernel-only workflow if they agree; assistant does not tick the terms confirmation.
+2. Boot WinFour on the Slim with the existing display-only baseline and collect `/var/lib/ps4-windows/start.log` to obtain actual PCI ID, BAR, IRQ and MSI diagnostics.
+3. Compare the real hardware report with the pinned EDK2 KMD's PCI/resource assumptions before planning any hardware initialization.
+4. Keep stage 0 as default until each hardware stage is independently validated.
 
 ## Earlier baseline
 - Added driver-only Actions workflow for WinFour KMDOD.
