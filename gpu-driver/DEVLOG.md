@@ -47,7 +47,7 @@
 ### CI
 - First loader CI exposed a missing `OFF_GPU_FW` constant. Fixed the source and reran.
 - Loader + Python packer CI run 51521089985 completed successfully. The run also creates a synthetic test store and passes it through the C validator; no real firmware is present in CI.
-- UEFI PS4F DXE build run 51520890734 is still in progress at the time of this log update. Do not mark the DXE module build as passed until the job and linked-image check finish.
+- UEFI PS4F DXE build run 51520890734 reached the EDK2 build but failed before compiling the new DXE module: EDK2 could not find `llvm-ar`. Updated the workflow to install LLVM 18 and add `/usr/lib/llvm-18/bin` to PATH; the next run will reveal any module-specific compile issues.
 
 ### Not done / blockers
 - No physical Slim boot has tested PS4F publication or the store's reserved-memory lifetime.
