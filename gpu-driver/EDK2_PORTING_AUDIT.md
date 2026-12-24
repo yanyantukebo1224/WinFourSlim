@@ -44,7 +44,7 @@ WinFour currently has a small WDDM 1.2 KMDOD. PS4-EDK2 has a much larger Liverpo
 7. Preserve PolyForm Noncommercial, AMD/Mesa and other third-party notices/licenses.
 
 ## Next
-- [ ] Add pinned kernel-only EDK2/amdgpu-wddm Actions build (LLVM + WDK), no firmware inputs.
+- [x] Add pinned kernel-only EDK2/amdgpu-wddm Actions workflow (LLVM + WDK), no firmware inputs. Manual run is pending operator confirmation of Microsoft package terms.
 - [ ] Locate exact PS4F producer in UEFI source and compare layout with KMD consumer.
 - [ ] Audit WinFour ACPI installation path and determine if equivalent handoff is safely possible.
 - [ ] Confirm real Slim PCI ID/resources from Windows hardware report.
